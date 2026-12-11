@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { REPORT_FORMATS } from "@/modules/access-reports/report-format";
 
 export function AccessReportForm() {
   const t = useTranslations("reports");
@@ -43,7 +44,7 @@ export function AccessReportForm() {
   return <form onSubmit={download} className="flex flex-col gap-4">
     <Field><FieldLabel htmlFor="start">{t("start")}</FieldLabel><Input id="start" name="start" type="date" required /></Field>
     <Field><FieldLabel htmlFor="end">{t("end")}</FieldLabel><Input id="end" name="end" type="date" required /></Field>
-    <Field><FieldLabel htmlFor="format">{t("format")}</FieldLabel><OptionSelect id="format" name="format" required defaultValue="html" placeholder={t("format")} options={[{ value: "html", label: t("html") }, { value: "csv", label: t("csv") }]} /></Field>
+    <Field><FieldLabel htmlFor="format">{t("format")}</FieldLabel><OptionSelect id="format" name="format" required defaultValue="html" placeholder={t("format")} options={REPORT_FORMATS.map((format) => ({ value: format, label: t(format) }))} /></Field>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <Button type="submit" disabled={busy}>{t(busy ? "downloading" : "download")}</Button>
   </form>;
