@@ -23,7 +23,7 @@ src/
 ├── modules/                     ← business: uma pasta por capacidade
 │   ├── facade/                  ← FacadeSingletonController, o tipo Repositories e commands/ (Command, CommandInvoker e os comandos concretos)
 │   ├── access-records/          ← AccessRecord, AccessRecordRepository e erro de persistência
-│   ├── auth/                    ← AuthenticationController, AccessLogger, permissões por papel e erros de login
+│   ├── auth/                    ← AuthenticationController, SignInObserver e seus observadores, AccessLogger, permissões por papel e erros de login
 │   ├── users/                   ← User, Role, regras, senha, erros, UserRepository e UserController
 │   └── patients/                ← Patient, Gender, LegalBasis, regras, erros, PatientRepository, PatientController e o Memento (PatientMemento, PatientUpdateHistory)
 ├── infra/                       ← infra
@@ -46,9 +46,9 @@ src/
 
 ## 2. Diagrama de classes de projeto
 
-### Estado atual: Sprint 5 (Command e Memento)
+### Estado atual: Sprint 6
 
-O diagrama está dividido em três partes: a visão geral com a fachada, o módulo de usuários com a autenticação e o módulo de pacientes. Uma classe que aparece em mais de uma parte é a mesma.
+O diagrama está dividido em partes: a visão geral com a fachada (2.1), o módulo de usuários com a autenticação (2.2), o módulo de pacientes (2.3) e os padrões que cruzam módulos (2.4 em diante). Uma classe que aparece em mais de uma parte é a mesma.
 
 #### 2.1 Visão geral: fronteiras, fachada e repositórios
 
@@ -255,6 +255,8 @@ classDiagram
         }
         class AuthenticationController {
             -UserRepository repository
+            -SignInObserver[] observers
+            +subscribe(observer) void
             +signIn(credentials: SignInCredentials) Promise~User~
         }
         class UserRepository {
@@ -662,6 +664,61 @@ classDiagram
 
 Os outros receptores de `OtherCommands` são `UserController`, `AuthenticationController` e `createAccessReport` (Template Method). A fachada verifica o papel antes de criar o comando. A tela `/patients/<id>` mostra "Desfazer última alteração" quando `canUndoPatientUpdate` é verdadeiro e chama a Server Action `undoPatientUpdate`; a API é `POST /api/patients/<id>/undo`.
 
+#### 2.5 Observer na autenticação (Sprint 6)
+
+O controle de autenticação confere a senha e avisa os observadores inscritos pela fachada, um de cada vez e na ordem de inscrição ([ADR-0014](07-arquitetura/adr/0014-observer-de-autenticacao.md)).
+
+```mermaid
+classDiagram
+    direction LR
+
+    namespace business {
+        class FacadeSingletonController {
+            <<Client>>
+        }
+        class AuthenticationController {
+            <<Subject>>
+            -SignInObserver[] observers
+            +subscribe(observer) void
+            +signIn(credentials) Promise~User~
+            -notify(event) Promise~void~
+        }
+        class SignInObserver {
+            <<interface, Observer>>
+            +onSignIn(event) Promise~void~
+        }
+        class SignInEvent {
+            <<type>>
+            +number userId
+            +string occurredAt
+        }
+        class AccessRecordObserver {
+            <<ConcreteObserver>>
+            +onSignIn(event) Promise~void~
+        }
+        class AccessLogObserver {
+            <<ConcreteObserver>>
+            +onSignIn(event) Promise~void~
+        }
+        class AccessRecordRepository {
+            <<interface>>
+        }
+        class AccessLogger {
+            <<interface, Target>>
+        }
+    }
+
+    FacadeSingletonController ..> AuthenticationController : subscribe
+    FacadeSingletonController ..> AccessRecordObserver : 1º a ser inscrito
+    FacadeSingletonController ..> AccessLogObserver : 2º a ser inscrito
+    AuthenticationController o-- SignInObserver : notifica em ordem
+    AuthenticationController ..> SignInEvent : cria
+    SignInObserver <|.. AccessRecordObserver
+    SignInObserver <|.. AccessLogObserver
+    AccessRecordObserver --> AccessRecordRepository : grava (falha recusa o login)
+    AccessLogObserver --> AccessLogger : registra (falha é ignorada)
+```
+
 ### Os dois mecanismos de persistência
 
 Os controles dependem só das interfaces `UserRepository`, `PatientRepository` e `AccessRecordRepository`. A variável `STORAGE`, lida uma única vez por `getRepositories`, seleciona uma implementação de `RepositoryFactory`: `InMemoryRepositoryFactory` ou `SqliteRepositoryFactory`. Essa Abstract Factory cria os três produtos da mesma família. A família fica em `globalThis` para preservar as coleções durante hot reload; a fábrica SQLite recebe uma conexão compartilhada pelos três repositórios (NF-MAN-01, [ADR-0009](07-arquitetura/adr/0009-fabrica-abstrata-de-repositorios.md)):
@@ -683,17 +740,18 @@ Preencha uma linha por padrão aplicado. Cada padrão relevante também tem um A
 | Facade | S3 | `FacadeSingletonController` (fachada); `UserController`, `AuthenticationController`, `PatientController` (subsistema); páginas, Server Actions e rotas de API (clientes) | As fronteiras chamam um só objeto, com um método por caso de uso, e a verificação do papel (NF-SEG-02) fica num só lugar; `countRegisteredEntities` informa quantas entidades estão cadastradas | [ADR-0007](07-arquitetura/adr/0007-fachada-unica.md) |
 | Repository | S4 | `UserRepository`, `PatientRepository`, `AccessRecordRepository` (contratos); `InMemoryUserRepository`, `SqliteUserRepository`, `InMemoryPatientRepository`, `SqlitePatientRepository`, `InMemoryAccessRecordRepository`, `SqliteAccessRecordRepository` (implementações) | Os controles dependem dos contratos de negócio, sem conhecer o armazenamento | [ADR-0006](07-arquitetura/adr/0006-repositorio-de-usuarios.md), [ADR-0009](07-arquitetura/adr/0009-fabrica-abstrata-de-repositorios.md) |
 | Abstract Factory | S4 | `RepositoryFactory` (fábrica abstrata); `InMemoryRepositoryFactory`, `SqliteRepositoryFactory` (fábricas concretas); `UserRepository`, `PatientRepository`, `AccessRecordRepository` (produtos abstratos) | Cria uma família de repositórios compatíveis, selecionada uma vez por `STORAGE` | [ADR-0009](07-arquitetura/adr/0009-fabrica-abstrata-de-repositorios.md) |
-| Adapter | S4 | `AuthenticationController` (cliente); `AccessLogger` (Target); `PinoAccessLogger` (Adapter); `Logger` do Pino (Adaptee) | Traduz eventos de autenticação para log JSON sem acoplar business à biblioteca | [ADR-0010](07-arquitetura/adr/0010-adapter-de-log-de-acessos.md) |
+| Adapter | S4 | `AccessLogObserver` (cliente); `AccessLogger` (Target); `PinoAccessLogger` (Adapter); `Logger` do Pino (Adaptee) | Traduz eventos de autenticação para log JSON sem acoplar business à biblioteca | [ADR-0010](07-arquitetura/adr/0010-adapter-de-log-de-acessos.md) |
 | Template Method | S4 | `AccessReportTemplate.generate` (Template Method), `render` (operação abstrata), `HtmlAccessReport` e `CsvAccessReport` (subclasses) | Reutiliza validação, filtragem e agregação de acessos em formatos diferentes | [ADR-0011](07-arquitetura/adr/0011-template-method-de-relatorios.md) |
 | Command | S5 | `Command<Result>` (Command); `UpdatePatientCommand`, `UndoPatientUpdateCommand` e um comando por operação da fachada (ConcreteCommand); `CommandInvoker` (Invoker); `UserController`, `AuthenticationController`, `PatientController`, `createAccessReport` (Receiver); `FacadeSingletonController` (Client) | Cada operação da fachada vira um objeto executado de forma uniforme por um Invoker, e a edição de paciente pode guardar o estado para o desfazer | [ADR-0012](07-arquitetura/adr/0012-fachada-com-command.md) |
 | Memento | S5 | `PatientController` (Originator); `PatientMemento` (Memento); `PatientUpdateHistory` (Caretaker) | Desfazer a última alteração do paciente (RF19) sem expor o estado fora do Originator | [ADR-0013](07-arquitetura/adr/0013-memento-para-desfazer-atualizacao.md) |
+| Observer | S6 | `AuthenticationController` (Subject); `SignInObserver` (Observer); `AccessRecordObserver`, `AccessLogObserver` (ConcreteObserver); `SignInEvent` (evento) | Gravar o acesso (RF17) e emitir o log (NF-SEG-04) após o login, sem que a autenticação conheça quem reage a ela | [ADR-0014](07-arquitetura/adr/0014-observer-de-autenticacao.md) |
 
 ### Adapter de log de autenticação
 
 ```mermaid
 classDiagram
     namespace business {
-        class AuthenticationController
+        class AccessLogObserver
         class AccessLogger {
             <<interface, Target>>
             +recordSignIn(userId) void
@@ -712,12 +770,12 @@ classDiagram
             +info(object) void
         }
     }
-    AuthenticationController --> AccessLogger : usa após verificar senha
+    AccessLogObserver --> AccessLogger : usa após o acesso ser gravado
     AccessLogger <|.. PinoAccessLogger
     PinoAccessLogger --> Logger : adapta para info
 ```
 
-A montagem em `infra/facade.ts` injeta o Adapter pela fachada. O controle transmite somente o ID do usuário; o Adapter produz `USER_SIGNED_IN` e Pino acrescenta o horário. O log vai para stdout e não garante persistência para relatórios. Falhas síncronas de emissão não recusam credenciais válidas (NF-SEG-04, [ADR-0010](07-arquitetura/adr/0010-adapter-de-log-de-acessos.md)).
+A montagem em `infra/facade.ts` injeta o Adapter pela fachada, que o entrega a `AccessLogObserver` (seção 2.5). O observador transmite somente o ID do usuário; o Adapter produz `USER_SIGNED_IN` e Pino acrescenta o horário. O log vai para stdout e não garante persistência para relatórios. Falhas síncronas de emissão não recusam credenciais válidas (NF-SEG-04, [ADR-0010](07-arquitetura/adr/0010-adapter-de-log-de-acessos.md)).
 
 ## Relatórios de acesso — Template Method
 
