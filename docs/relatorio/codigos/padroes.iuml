@@ -1,0 +1,37 @@
+' Paleta dos padrões de projeto, usada pelos diagramas de classes (C4 nível 4).
+' A classe recebe a cor do padrão principal; cada linha $papel() mostra um papel que ela exerce.
+!$cores = {
+  "Singleton": "#F8BBD0", "Facade": "#FFEE58", "Repository": "#90CAF9",
+  "Abstract Factory": "#CE93D8", "Adapter": "#FFB066", "Template Method": "#81C784",
+  "Command": "#80DEEA", "Memento": "#CBB5AB", "Observer": "#D4E157",
+  "Proxy": "#F48A8A", "Strategy": "#4DB6AC"
+}
+!function $cor($padrao)
+  !return $cores[$padrao]
+!endfunction
+!function $papel($padrao, $papel)
+  !return "{field} <back:" + $cor($padrao) + "> <b>" + $padrao + "</b>: " + $papel + " </back>"
+!endfunction
+!procedure $legenda()
+legend right
+  <b>Cor da classe = padrão principal</b>
+  As etiquetas dentro da classe mostram todos os papéis
+  |<back:$cor("Singleton")>      </back>| Singleton |<back:$cor("Facade")>      </back>| Facade |
+  |<back:$cor("Repository")>      </back>| Repository |<back:$cor("Abstract Factory")>      </back>| Abstract Factory |
+  |<back:$cor("Adapter")>      </back>| Adapter |<back:$cor("Template Method")>      </back>| Template Method |
+  |<back:$cor("Command")>      </back>| Command |<back:$cor("Memento")>      </back>| Memento |
+  |<back:$cor("Observer")>      </back>| Observer |<back:$cor("Proxy")>      </back>| Proxy |
+  |<back:$cor("Strategy")>      </back>| Strategy |<back:#FFFFFF>      </back>| Sem padrão |
+endlegend
+!endprocedure
+hide stereotype
+hide empty members
+skinparam shadowing false
+skinparam LegendBackgroundColor #FFFFFF
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassBorderColor #444444
+skinparam ArrowColor #555555
+skinparam PackageBorderColor #777777
+skinparam PackageBorderStyle dashed
