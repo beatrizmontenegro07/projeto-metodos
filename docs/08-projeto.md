@@ -580,7 +580,7 @@ O paciente guarda o CPF e o telefone só com os dígitos, e a coluna `search_nam
 
 #### 2.4 Command e Memento (Sprint 5)
 
-Cada método da fachada cria um comando concreto, ligado ao seu receptor, e o executa pelo `CommandInvoker` ([ADR-0012](07-arquitetura/adr/0012-fachada-com-command.md)). A edição de paciente guarda um Memento antes de alterar os dados, e o desfazer o restaura ([ADR-0013](07-arquitetura/adr/0013-memento-para-desfazer-atualizacao.md)). O mesmo diagrama em PlantUML está em `docs/relatorio/codigos/command-memento.puml`.
+Cada método da fachada cria um comando concreto, ligado ao seu receptor, e o executa pelo `CommandInvoker` ([ADR-0012](07-arquitetura/adr/0012-fachada-com-command.md)). A edição de paciente guarda um Memento antes de alterar os dados, e o desfazer o restaura ([ADR-0013](07-arquitetura/adr/0013-memento-para-desfazer-atualizacao.md)). A versão colorida por padrão está em [Diagrama de classes final (C4) e padrões](09-padroes-c4.md).
 
 ```mermaid
 classDiagram
