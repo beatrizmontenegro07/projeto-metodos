@@ -164,8 +164,13 @@ describe("every operation goes through the invoker (Command)", () => {
   it("wraps each facade call in a command run by the invoker", async () => {
     const Facade = await loadFacadeClass();
     const { CommandInvoker } = await import("./commands/command-invoker");
+    const { AuthorizedCommand } = await import("./commands/authorized-command");
+    const { CreateFirstAdministratorCommand } = await import("./commands/user-commands");
     const commands = await import("./commands/patient-commands");
     const execute = vi.spyOn(CommandInvoker.prototype, "execute");
+    const realCommands = [commands.AddPatientCommand, commands.UpdatePatientCommand, commands.UndoPatientUpdateCommand].map(
+      (command) => vi.spyOn(command.prototype, "execute"),
+    );
     const facade = await Facade.getInstance(async () => memoryRepositories(), { recordSignIn: vi.fn() });
 
     const admin = await facade.createFirstAdministrator({ name: "Carla", email: "carla@clinicore.com", login: "carla", password: "Secret@123" });
@@ -174,7 +179,8 @@ describe("every operation goes through the invoker (Command)", () => {
     await facade.undoPatientUpdate(admin, joana.id);
 
     const executed = execute.mock.calls.map(([command]) => command.constructor);
-    expect(executed.slice(-3)).toEqual([commands.AddPatientCommand, commands.UpdatePatientCommand, commands.UndoPatientUpdateCommand]);
-    expect(execute).toHaveBeenCalledTimes(4);
+    // Operations on behalf of a user reach the invoker behind the authorization proxy.
+    expect(executed).toEqual([CreateFirstAdministratorCommand, AuthorizedCommand, AuthorizedCommand, AuthorizedCommand]);
+    for (const realCommand of realCommands) expect(realCommand).toHaveBeenCalledOnce();
   });
 });
