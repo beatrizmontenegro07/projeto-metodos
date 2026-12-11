@@ -25,6 +25,26 @@ Como ler o diagrama:
 
 A fonte é [`classes-de-projeto.puml`](relatorio/codigos/classes-de-projeto.puml), e a paleta de cores fica em [`padroes.iuml`](relatorio/codigos/padroes.iuml).
 
+### Recortes com atributos e métodos
+
+Cada recorte amplia uma parte do diagrama e mostra os membros que importam para os padrões. As cores e as etiquetas são as mesmas.
+
+**Singleton, Facade, Command, Proxy e Memento**
+
+![Recorte da fachada, dos comandos, do proxy de autorização e do memento](relatorio/images/c4-4-fachada-e-comandos.png)
+
+**Observer e Adapter**
+
+![Recorte da autenticação, dos observadores e do adapter de log](relatorio/images/c4-4-autenticacao.png)
+
+**Strategy e Template Method**
+
+![Recorte das estratégias de busca de pacientes e dos relatórios de acesso](relatorio/images/c4-4-busca-e-relatorios.png)
+
+**Repository e Abstract Factory**
+
+![Recorte dos repositórios e das fábricas](relatorio/images/c4-4-persistencia.png)
+
 ## 3. Padrões implementados
 
 | Padrão | Cor | Sprint | Padrão | Cor | Sprint |

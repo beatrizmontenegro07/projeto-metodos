@@ -1,0 +1,48 @@
+@startuml c4-4-persistencia
+!include padroes.iuml
+title C4 nível 4: Repository e Abstract Factory
+class "infra/repository-factory.ts" as Selection $cor("Abstract Factory") {
+  $papel("Abstract Factory", "cliente")
+  --
+  +getRepositories(): Promise<Repositories>
+}
+interface RepositoryFactory $cor("Abstract Factory") {
+  $papel("Abstract Factory", "fábrica abstrata")
+  --
+  +createUserRepository(): UserRepository
+  +createPatientRepository(): PatientRepository
+  +createAccessRecordRepository(): AccessRecordRepository
+}
+!procedure $fabrica($nome)
+class $nome $cor("Abstract Factory") {
+  $papel("Abstract Factory", "fábrica concreta")
+}
+RepositoryFactory <|.. $nome
+!endprocedure
+$fabrica(InMemoryRepositoryFactory)
+$fabrica(SqliteRepositoryFactory)
+!procedure $contrato($nome)
+interface $nome $cor("Repository") {
+  $papel("Repository", "contrato")
+  $papel("Abstract Factory", "produto abstrato")
+}
+!endprocedure
+$contrato(UserRepository)
+$contrato(PatientRepository)
+$contrato(AccessRecordRepository)
+!procedure $implementacao($fabrica, $nome, $contrato)
+class $nome $cor("Repository") {
+  $papel("Repository", "implementação")
+  $papel("Abstract Factory", "produto concreto")
+}
+$fabrica ..> $nome : cria
+$nome ..|> $contrato
+!endprocedure
+$implementacao(InMemoryRepositoryFactory, InMemoryUserRepository, UserRepository)
+$implementacao(InMemoryRepositoryFactory, InMemoryPatientRepository, PatientRepository)
+$implementacao(InMemoryRepositoryFactory, InMemoryAccessRecordRepository, AccessRecordRepository)
+$implementacao(SqliteRepositoryFactory, SqliteUserRepository, UserRepository)
+$implementacao(SqliteRepositoryFactory, SqlitePatientRepository, PatientRepository)
+$implementacao(SqliteRepositoryFactory, SqliteAccessRecordRepository, AccessRecordRepository)
+Selection ..> RepositoryFactory : escolhe por STORAGE
+@enduml
