@@ -60,8 +60,9 @@ Pages, Server Actions, and route handlers call only the facade
 (`getFacade()` from `src/infra/facade.ts`, which returns the
 `FacadeSingletonController` from `src/modules/facade/`), never a controller or
 a repository. Every facade operation done on behalf of a signed-in user takes
-that user and checks the role's permission (`src/modules/auth/permissions.ts`);
-add new use cases as facade methods the same way.
+that user and runs its command through the facade's `executeAs`, which checks the
+role's permission (`src/modules/auth/permissions.ts`) in the `AuthorizedCommand`
+proxy; add new use cases as facade methods the same way.
 
 ## Implementation rules
 

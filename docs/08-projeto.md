@@ -21,7 +21,7 @@ src/
 │       └── patients/            ← /api/patients e /api/patients/[id]
 ├── components/                  ← ui: blocos de tela (menu lateral, cabeçalho, campos) e ui/ (shadcn/ui)
 ├── modules/                     ← business: uma pasta por capacidade
-│   ├── facade/                  ← FacadeSingletonController, o tipo Repositories e commands/ (Command, CommandInvoker e os comandos concretos)
+│   ├── facade/                  ← FacadeSingletonController, o tipo Repositories e commands/ (Command, CommandInvoker, AuthorizedCommand e os comandos concretos)
 │   ├── access-records/          ← AccessRecord, AccessRecordRepository e erro de persistência
 │   ├── auth/                    ← AuthenticationController, SignInObserver e seus observadores, AccessLogger, permissões por papel e erros de login
 │   ├── users/                   ← User, Role, regras, senha, erros, UserRepository e UserController
@@ -101,7 +101,7 @@ classDiagram
             +getPatient(actor, id) Promise~Patient~
             +searchPatients(actor, search) Promise~Patient[]~
             +countRegisteredEntities(actor) Promise~RegisteredEntityCounts~
-            -authorize(actor, permission) void
+            -executeAs(actor, permission, command) Promise~Result~
         }
         class Repositories {
             <<type>>
@@ -133,6 +133,9 @@ classDiagram
         class PatientController
         class CommandInvoker {
             <<Invoker>>
+        }
+        class AuthorizedCommand {
+            <<Proxy>>
         }
         class AccessRecordRepository {
             <<interface>>
@@ -202,8 +205,9 @@ classDiagram
     FacadeSingletonController --> UserController
     FacadeSingletonController --> AuthenticationController
     FacadeSingletonController --> PatientController
-    FacadeSingletonController ..> permissions : verifica o papel
-    FacadeSingletonController ..> AccessDeniedError : lança
+    FacadeSingletonController ..> AuthorizedCommand : protege os comandos (ver 2.6)
+    AuthorizedCommand ..> permissions : verifica o papel
+    AuthorizedCommand ..> AccessDeniedError : lança
     FacadeSingletonController ..> RegisteredEntityCounts : retorna
     FacadeSingletonController *-- CommandInvoker : executa cada operação (ver 2.4)
     permissions --> Permission
@@ -662,7 +666,7 @@ classDiagram
     PatientUpdateHistory o-- PatientMemento
 ```
 
-Os outros receptores de `OtherCommands` são `UserController`, `AuthenticationController` e `createAccessReport` (Template Method). A fachada verifica o papel antes de criar o comando. A tela `/patients/<id>` mostra "Desfazer última alteração" quando `canUndoPatientUpdate` é verdadeiro e chama a Server Action `undoPatientUpdate`; a API é `POST /api/patients/<id>/undo`.
+Os outros receptores de `OtherCommands` são `UserController`, `AuthenticationController` e `createAccessReport` (Template Method). A fachada envolve o comando num `AuthorizedCommand`, que verifica o papel antes de executá-lo (seção 2.6). A tela `/patients/<id>` mostra "Desfazer última alteração" quando `canUndoPatientUpdate` é verdadeiro e chama a Server Action `undoPatientUpdate`; a API é `POST /api/patients/<id>/undo`.
 
 #### 2.5 Observer na autenticação (Sprint 6)
 
@@ -719,6 +723,61 @@ classDiagram
     AccessLogObserver --> AccessLogger : registra (falha é ignorada)
 ```
 
+#### 2.6 Proxy de autorização (Sprint 6)
+
+Os comandos executados em nome de um usuário chegam ao `CommandInvoker` dentro de um `AuthorizedCommand`, que só executa o comando real se o papel tiver a permissão ([ADR-0015](07-arquitetura/adr/0015-proxy-de-autorizacao.md)). Este Proxy não tem relação com `src/proxy.ts`, o interceptador de requisições do Next.js.
+
+```mermaid
+classDiagram
+    direction LR
+
+    namespace business {
+        class FacadeSingletonController {
+            -executeAs(actor, permission, command) Promise~Result~
+        }
+        class CommandInvoker {
+            <<Client>>
+            +execute(command) Promise~Result~
+        }
+        class Command~Result~ {
+            <<interface, Subject>>
+            +execute() Promise~Result~
+        }
+        class AuthorizedCommand~Result~ {
+            <<Proxy>>
+            -Command~Result~ command
+            -User actor
+            -Permission permission
+            +execute() Promise~Result~
+        }
+        class ConcreteCommands {
+            <<RealSubject>>
+            AddUser, ListUsers, AddPatient, UpdatePatient
+            UndoPatientUpdate, CanUndoPatientUpdate
+            DeactivatePatient, ReactivatePatient
+            GetPatient, SearchPatients, GenerateAccessReport
+            +execute() Promise~Result~
+        }
+        class permissions {
+            <<module>>
+            +hasPermission(role, permission) boolean
+        }
+        class AccessDeniedError {
+            <<exception>>
+            ACCESS_DENIED
+        }
+    }
+
+    FacadeSingletonController ..> AuthorizedCommand : cria em executeAs
+    FacadeSingletonController *-- CommandInvoker
+    CommandInvoker ..> Command : execute
+    Command <|.. AuthorizedCommand
+    Command <|.. ConcreteCommands
+    AuthorizedCommand o-- Command : comando real
+    AuthorizedCommand ..> permissions : verifica o papel
+    AuthorizedCommand ..> AccessDeniedError : lança sem executar o comando
+```
+
 ### Os dois mecanismos de persistência
 
 Os controles dependem só das interfaces `UserRepository`, `PatientRepository` e `AccessRecordRepository`. A variável `STORAGE`, lida uma única vez por `getRepositories`, seleciona uma implementação de `RepositoryFactory`: `InMemoryRepositoryFactory` ou `SqliteRepositoryFactory`. Essa Abstract Factory cria os três produtos da mesma família. A família fica em `globalThis` para preservar as coleções durante hot reload; a fábrica SQLite recebe uma conexão compartilhada pelos três repositórios (NF-MAN-01, [ADR-0009](07-arquitetura/adr/0009-fabrica-abstrata-de-repositorios.md)):
@@ -745,6 +804,7 @@ Preencha uma linha por padrão aplicado. Cada padrão relevante também tem um A
 | Command | S5 | `Command<Result>` (Command); `UpdatePatientCommand`, `UndoPatientUpdateCommand` e um comando por operação da fachada (ConcreteCommand); `CommandInvoker` (Invoker); `UserController`, `AuthenticationController`, `PatientController`, `createAccessReport` (Receiver); `FacadeSingletonController` (Client) | Cada operação da fachada vira um objeto executado de forma uniforme por um Invoker, e a edição de paciente pode guardar o estado para o desfazer | [ADR-0012](07-arquitetura/adr/0012-fachada-com-command.md) |
 | Memento | S5 | `PatientController` (Originator); `PatientMemento` (Memento); `PatientUpdateHistory` (Caretaker) | Desfazer a última alteração do paciente (RF19) sem expor o estado fora do Originator | [ADR-0013](07-arquitetura/adr/0013-memento-para-desfazer-atualizacao.md) |
 | Observer | S6 | `AuthenticationController` (Subject); `SignInObserver` (Observer); `AccessRecordObserver`, `AccessLogObserver` (ConcreteObserver); `SignInEvent` (evento) | Gravar o acesso (RF17) e emitir o log (NF-SEG-04) após o login, sem que a autenticação conheça quem reage a ela | [ADR-0014](07-arquitetura/adr/0014-observer-de-autenticacao.md) |
+| Proxy | S6 | `Command<Result>` (Subject); `AuthorizedCommand` (Proxy de proteção); os comandos executados em nome de um usuário (RealSubject); `CommandInvoker` (Client) | Só executar a operação se o papel do usuário tiver a permissão (NF-SEG-02), sem repetir a verificação em cada método da fachada | [ADR-0015](07-arquitetura/adr/0015-proxy-de-autorizacao.md) |
 
 ### Adapter de log de autenticação
 
