@@ -43,7 +43,7 @@ export type { RegisteredEntityCounts } from "./commands/report-commands";
  *
  * Since Sprint 5 the facade is the client of the Command pattern (ADR-0012): each method builds
  * a concrete command bound to its receiver (a controller) and runs it through the
- * `CommandInvoker`. It also owns the caretaker of the patient mementos (ADR-0013), so the last
+ * `CommandInvoker`. It also holds the caretaker of the patient mementos (ADR-0013), so the last
  * update of a patient can be undone.
  */
 export class FacadeSingletonController {
@@ -54,9 +54,12 @@ export class FacadeSingletonController {
   private readonly patients: PatientController;
   private readonly accessRecords: Repositories["accesses"];
   private readonly invoker = new CommandInvoker();
-  private readonly patientUpdates = new PatientUpdateHistory();
 
-  private constructor(repositories: Repositories, logger: AccessLogger) {
+  private constructor(
+    repositories: Repositories,
+    logger: AccessLogger,
+    private readonly patientUpdates: PatientUpdateHistory,
+  ) {
     this.users = new UserController(repositories.users);
     this.authentication = new AuthenticationController(repositories.users);
     // The order matters (RF17): the access is stored first, and only a stored access is logged.
@@ -68,14 +71,16 @@ export class FacadeSingletonController {
 
   /**
    * Returns the only instance, creating it on the first call. The business layer cannot import
-   * storage or logging implementations, so the caller supplies them; later calls reuse both.
+   * storage or logging implementations, so the caller supplies them, along with the undo history;
+   * later calls reuse all three.
    */
   static getInstance(
     loadRepositories: () => Promise<Repositories>,
     logger: AccessLogger,
+    patientUpdates = new PatientUpdateHistory(),
   ): Promise<FacadeSingletonController> {
     FacadeSingletonController.instance ??= loadRepositories().then(
-      (repositories) => new FacadeSingletonController(repositories, logger),
+      (repositories) => new FacadeSingletonController(repositories, logger, patientUpdates),
     );
     return FacadeSingletonController.instance;
   }

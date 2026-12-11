@@ -1,14 +1,15 @@
 import type { AccessRecord, AccessRecordRepository, NewAccessRecord } from "@/modules/access-records/access-record-repository";
 
+import { type Collection, createCollection } from "../process-state";
+
 export class InMemoryAccessRecordRepository implements AccessRecordRepository {
-  private readonly records: AccessRecord[] = [];
-  private nextId = 1;
+  constructor(private readonly records: Collection<AccessRecord> = createCollection()) {}
 
   async add(record: NewAccessRecord): Promise<void> {
-    this.records.push({ id: this.nextId++, userId: record.userId, occurredAt: record.occurredAt });
+    this.records.rows.push({ id: this.records.nextId++, userId: record.userId, occurredAt: record.occurredAt });
   }
 
   async list(): Promise<AccessRecord[]> {
-    return this.records.map((record) => ({ ...record }));
+    return this.records.rows.map((record) => ({ ...record }));
   }
 }
