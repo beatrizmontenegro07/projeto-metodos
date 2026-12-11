@@ -23,7 +23,7 @@ A camada de negócio define a interface `UserRepository` (`src/modules/users/use
 
 O mecanismo é escolhido uma única vez, na inicialização, pela variável `STORAGE`, em `createUserRepository` (`user-repository-factory.ts`). O `UserController` recebe a interface pelo construtor e não conhece nenhuma implementação. As duas implementações passam pelo mesmo conjunto de testes de contrato: mesmos códigos de erro para e-mail e login repetidos, mesma ordem de listagem, sem devolver o hash da senha. Falhas do banco viram `UserPersistenceError` dentro do `SqliteUserRepository`.
 
-Este ADR retoma a decisão do [ADR-0003](0003-persistencia-substituivel.md) e substitui a parte de persistência do ADR-0004. O restante do ADR-0004 (Next.js, TypeScript, SQLite com Drizzle) continua valendo.
+Este ADR detalha, para usuários, a decisão do [ADR-0003](0003-persistencia-substituivel.md) e substitui a parte de persistência do ADR-0004. O restante do ADR-0004 (Next.js, TypeScript, SQLite com Drizzle) continua valendo.
 
 ## Alternativas consideradas
 
