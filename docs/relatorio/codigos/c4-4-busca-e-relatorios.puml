@@ -1,0 +1,53 @@
+@startuml c4-4-busca-e-relatorios
+!include padroes.iuml
+title C4 nível 4: Strategy e Template Method
+class PatientController $cor("Memento") {
+  $papel("Strategy", "contexto")
+  --
+  +search(search: PatientSearch): Promise<Patient[]>
+}
+interface PatientSearchStrategy $cor("Strategy") {
+  $papel("Strategy", "estratégia")
+  --
+  +accepts(text): boolean
+  +toFilter(text): PatientFilter
+}
+class AllPatientsSearch $cor("Strategy") {
+  $papel("Strategy", "estratégia concreta")
+  --
+  {field} sem texto: sem filtro
+}
+class CpfPatientSearch $cor("Strategy") {
+  $papel("Strategy", "estratégia concreta")
+  --
+  {field} dígitos: cpfContains
+}
+class NamePatientSearch $cor("Strategy") {
+  $papel("Strategy", "estratégia concreta")
+  --
+  {field} demais textos: nameContains
+}
+abstract class AccessReportTemplate $cor("Template Method") {
+  $papel("Template Method", "classe abstrata")
+  --
+  +generate(input, labels): Promise<ReportFile>
+  -aggregate(records)
+  #{abstract} render(statistics, labels): ReportFile
+}
+class HtmlAccessReport $cor("Template Method") {
+  $papel("Template Method", "classe concreta")
+  --
+  #render(statistics, labels): ReportFile
+}
+class CsvAccessReport $cor("Template Method") {
+  $papel("Template Method", "classe concreta")
+  --
+  #render(statistics, labels): ReportFile
+}
+PatientController ..> PatientSearchStrategy : escolhe pelo texto
+PatientSearchStrategy <|.. AllPatientsSearch
+PatientSearchStrategy <|.. CpfPatientSearch
+PatientSearchStrategy <|.. NamePatientSearch
+AccessReportTemplate <|-- HtmlAccessReport
+AccessReportTemplate <|-- CsvAccessReport
+@enduml

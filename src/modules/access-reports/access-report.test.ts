@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { InMemoryAccessRecordRepository } from "@/infra/access-records/in-memory-access-record-repository";
 import { createAccessReport, type ReportLabels } from "./access-report";
+import { REPORT_FORMATS } from "./report-format";
 
 const labels: ReportLabels = { title: "Access report", period: "Period", userId: "User ID", count: "Count", lastAccess: "Last access", total: "Total" };
 const period = { start: "2026-11-01", end: "2026-11-02" };
@@ -26,6 +27,13 @@ describe("access report template method", () => {
     expect(report.extension).toBe(format);
   });
 
+  it("has a report class for every format", async () => {
+    for (const format of REPORT_FORMATS) {
+      const report = await createAccessReport(new InMemoryAccessRecordRepository(), { ...period, format }, labels);
+      expect(report.extension).toBe(format);
+    }
+  });
+
   it.each(["html", "csv"])("renders a zero total without user rows in empty %s", async (format) => {
     const report = await createAccessReport(new InMemoryAccessRecordRepository(), { ...period, format }, labels);
     expect(report.content).toContain(format === "csv" ? '"Total","0",""' : 'Total: 0');
@@ -39,6 +47,7 @@ describe("access report template method", () => {
     [{ end: "2026-11-01" }, "REPORT_PERIOD_NOT_INCREASING"],
     [{ end: "2026-10-01" }, "REPORT_PERIOD_NOT_INCREASING"],
     [{ format: "pdf" }, "REPORT_FORMAT_INVALID"],
+    [{ format: "toString" }, "REPORT_FORMAT_INVALID"],
   ])("rejects invalid input %j without reading storage", async (overrides, code) => {
     const repository = new InMemoryAccessRecordRepository();
     const list = vi.spyOn(repository, "list");

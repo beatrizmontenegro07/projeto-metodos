@@ -1,0 +1,23 @@
+@startuml c4-2-conteineres
+!include <C4/C4_Container>
+LAYOUT_LEFT_RIGHT()
+HIDE_STEREOTYPE()
+UpdateLegendTitle("Legenda")
+UpdateElementStyle("person", $legendText="pessoa")
+UpdateElementStyle("container", $legendText="contêiner")
+UpdateSystemBoundaryStyle($legendText="limite do sistema")
+
+title C4 nível 2: contêineres do CliniCore
+
+Person(usuario, "Usuário", "Administrador, Recepcionista, Médico ou Paciente, no navegador")
+
+System_Boundary(clinicore, "CliniCore") {
+  Container(app, "Aplicativo web", "Next.js, TypeScript", "Telas, Server Actions e rotas de API no mesmo deploy. Com STORAGE=memory, guarda os dados em coleções na própria memória")
+  ContainerDb(banco, "Banco de dados", "SQLite: arquivo local ou Turso", "Usuários, pacientes e registros de acesso. Usado com STORAGE=sqlite")
+}
+
+Rel(usuario, app, "Usa", "HTTPS")
+Rel(app, banco, "Lê e grava", "Drizzle ORM, libSQL")
+
+SHOW_LEGEND($hideStereotype="true", $details=None())
+@enduml

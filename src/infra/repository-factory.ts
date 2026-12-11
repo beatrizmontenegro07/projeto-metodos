@@ -5,6 +5,7 @@ import type { PatientRepository } from "@/modules/patients/patient-repository";
 import type { UserRepository } from "@/modules/users/user-repository";
 
 import { InMemoryRepositoryFactory } from "./in-memory-repository-factory";
+import { getProcessState } from "./process-state";
 import { SqliteRepositoryFactory } from "./sqlite-repository-factory";
 import { readStorageMechanism, type StorageMechanism } from "./storage-mechanism";
 
@@ -16,7 +17,7 @@ export interface RepositoryFactory {
 }
 
 export async function createRepositoryFactory(mechanism: StorageMechanism): Promise<RepositoryFactory> {
-  if (mechanism === "memory") return new InMemoryRepositoryFactory();
+  if (mechanism === "memory") return new InMemoryRepositoryFactory(getProcessState().collections);
   return new SqliteRepositoryFactory(await getDatabase());
 }
 
@@ -25,12 +26,10 @@ async function createRepositories(): Promise<Repositories> {
   return { users: factory.createUserRepository(), patients: factory.createPatientRepository(), accesses: factory.createAccessRecordRepository() };
 }
 
-const globalScope = globalThis as typeof globalThis & {
-  applicationRepositories?: Promise<Repositories>;
-};
+let repositories: Promise<Repositories> | undefined;
 
-/** Select once per process; preserve both RAM collections through development hot reloads. */
+/** Selects the mechanism once; the data itself is shared by the whole process (ADR-0017). */
 export function getRepositories(): Promise<Repositories> {
-  globalScope.applicationRepositories ??= createRepositories();
-  return globalScope.applicationRepositories;
+  repositories ??= createRepositories();
+  return repositories;
 }

@@ -30,3 +30,7 @@ Criar `FacadeSingletonController` (`src/modules/facade/facade-singleton-controll
 
 - Positivas: as fronteiras ficam finas (requisição → fachada → resposta); a regra de acesso por papel tem um único lugar e é testada sem HTTP; a Sprint 5 pode trocar o corpo da fachada por comandos (Command) sem mudar as fronteiras.
 - Negativas / riscos: a fachada cresce com cada caso de uso; quando passar de algumas dezenas de métodos, ela será dividida por capacidade. Por ser Singleton com estado estático, os testes importam uma cópia nova da classe a cada caso (`vi.resetModules`).
+
+## Complemento: telas e API (Sprint 6)
+
+O Next.js executa uma cópia dos módulos para as telas e outra para a API, então há uma instância da fachada em cada uma. O [ADR-0017](0017-estado-unico-por-processo.md) explica como as duas compartilham os dados.

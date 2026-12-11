@@ -16,7 +16,7 @@
 
 \paragraph{CRM} \emph{Customer Relationship Management}: plataforma de gestão do relacionamento com o paciente (histórico de contatos, agenda, lembretes e retenção).\par {\small\raggedright No código: —.\par}
 
-\paragraph{Fachada} Ponto único de entrada da camada de negócio: telas e rotas de API pedem as operações a ela, que verifica o papel do usuário e chama o controle certo. Há uma só instância por processo (ADR-0007).\par {\small\raggedright No código: \path|FacadeSingletonController|.\par}
+\paragraph{Fachada} Ponto único de entrada da camada de negócio: telas e rotas de API pedem as operações a ela, que verifica o papel do usuário e chama o controle certo. Telas e API têm cada uma a sua instância, sobre os mesmos dados (ADR-0007, ADR-0017).\par {\small\raggedright No código: \path|FacadeSingletonController|.\par}
 
 \paragraph{FHIR} \emph{Fast Healthcare Interoperability Resources}: padrão do HL7 para troca eletrônica de informações de saúde.\par {\small\raggedright No código: —.\par}
 

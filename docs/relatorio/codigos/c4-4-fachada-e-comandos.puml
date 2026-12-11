@@ -1,0 +1,101 @@
+@startuml c4-4-fachada-e-comandos
+!include padroes.iuml
+title C4 nível 4: Singleton, Facade, Command, Proxy e Memento
+class FacadeSingletonController $cor("Facade")|F8BBD0 {
+  $papel("Facade", "fachada")
+  $papel("Singleton", "instância única")
+  $papel("Command", "cliente")
+  --
+  -{static} instance: Promise<FacadeSingletonController>
+  -invoker: CommandInvoker
+  -patientUpdates: PatientUpdateHistory
+  --
+  -constructor(repositories, logger)
+  +{static} getInstance(loadRepositories, logger)
+  +signIn(credentials): Promise<User>
+  +updatePatient(actor, id, input): Promise<Patient>
+  +undoPatientUpdate(actor, id): Promise<Patient>
+  {method} ... um método por caso de uso
+  -executeAs(actor, permission, command)
+}
+class CommandInvoker $cor("Command") {
+  $papel("Command", "invoker")
+  $papel("Proxy", "cliente")
+  --
+  +execute(command): Promise<Result>
+}
+interface "Command<Result>" as Command $cor("Command") {
+  $papel("Command", "comando")
+  $papel("Proxy", "sujeito")
+  --
+  +execute(): Promise<Result>
+}
+class "AuthorizedCommand<Result>" as AuthorizedCommand $cor("Proxy") {
+  $papel("Proxy", "proxy de proteção")
+  $papel("Command", "comando concreto")
+  --
+  -command: Command<Result>
+  -actor: User
+  -permission: Permission
+  --
+  +execute(): Promise<Result>
+}
+class UpdatePatientCommand $cor("Command") {
+  $papel("Command", "comando concreto")
+  $papel("Proxy", "sujeito real")
+  --
+  -id: number
+  -input: PatientInput
+  --
+  +execute(): Promise<Patient>
+}
+class UndoPatientUpdateCommand $cor("Command") {
+  $papel("Command", "comando concreto")
+  $papel("Proxy", "sujeito real")
+  --
+  -id: number
+  --
+  +execute(): Promise<Patient>
+}
+class PatientController $cor("Memento") {
+  $papel("Memento", "originator")
+  $papel("Command", "receptor")
+  --
+  +update(id, input): Promise<Patient>
+  +createMemento(id): Promise<PatientMemento>
+  +restore(memento): Promise<Patient>
+}
+class PatientMemento $cor("Memento") {
+  $papel("Memento", "memento")
+  --
+  +patientId: number
+  -state: Readonly<PatientData>
+  --
+  +getState(): Readonly<PatientData>
+}
+class PatientUpdateHistory $cor("Memento") {
+  $papel("Memento", "caretaker")
+  --
+  -stacks: Map<number, PatientMemento[]>
+  --
+  +push(memento)
+  +peek(patientId): PatientMemento
+  +pop(patientId): PatientMemento
+  +has(patientId): boolean
+}
+FacadeSingletonController *-- CommandInvoker
+FacadeSingletonController ..> AuthorizedCommand : cria em executeAs
+FacadeSingletonController o-- PatientUpdateHistory
+FacadeSingletonController ..> Command : cria
+CommandInvoker ..> Command : executa
+AuthorizedCommand ..|> Command
+AuthorizedCommand o-- Command : protege
+Command <|.. UpdatePatientCommand
+Command <|.. UndoPatientUpdateCommand
+UpdatePatientCommand --> PatientController : createMemento, update
+UpdatePatientCommand --> PatientUpdateHistory : push
+UndoPatientUpdateCommand --> PatientController : restore
+UndoPatientUpdateCommand --> PatientUpdateHistory : peek, pop
+PatientController ..> PatientMemento : cria e lê
+PatientUpdateHistory o-- PatientMemento
+@enduml

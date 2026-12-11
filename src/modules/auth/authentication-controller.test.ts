@@ -7,6 +7,7 @@ import { UserController } from "@/modules/users/user-controller";
 
 import { AuthenticationController } from "./authentication-controller";
 import { IncorrectCredentialsError, InvalidSignInIdentifierError, InvalidSignInPasswordError } from "./errors";
+import { AccessLogObserver, AccessRecordObserver } from "./sign-in-observer";
 
 const ANA = { id: 1, name: "Ana Silva", email: "ana@clinicore.com", login: "ana", role: "RECEPTIONIST" } as const;
 
@@ -21,7 +22,9 @@ describe("signing in (RF06)", () => {
     await new UserController(repository).add({ ...ANA, password: "Secret@123" });
     recordSignIn.mockReset();
     accesses = new InMemoryAccessRecordRepository();
-    authentication = new AuthenticationController(repository, { recordSignIn }, accesses, () => new Date(occurredAt));
+    authentication = new AuthenticationController(repository, () => new Date(occurredAt));
+    authentication.subscribe(new AccessRecordObserver(accesses));
+    authentication.subscribe(new AccessLogObserver({ recordSignIn }));
   });
 
   it("signs in with the login and the password", async () => {
@@ -52,6 +55,22 @@ describe("signing in (RF06)", () => {
     await expect(authentication.signIn({ identifier: "ana", password: "Secret@123" })).rejects.toBe(error);
     expect(recordSignIn).not.toHaveBeenCalled();
     expect(await accesses.list()).toEqual([]);
+  });
+
+  it("waits for each observer before notifying the next, in subscription order", async () => {
+    const notified: string[] = [];
+    authentication.subscribe({
+      onSignIn: async (event) => {
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(event).toEqual({ userId: ANA.id, occurredAt });
+        notified.push("slow");
+      },
+    });
+    authentication.subscribe({ onSignIn: async () => void notified.push("fast") });
+
+    await authentication.signIn({ identifier: "ana", password: "Secret@123" });
+
+    expect(notified).toEqual(["slow", "fast"]);
   });
 
   it("should reject a wrong password", async () => {

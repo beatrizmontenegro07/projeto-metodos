@@ -37,3 +37,7 @@ O log Pino não é a fonte de relatórios. `AccessRecordRepository` é um contra
 A autenticação persiste o acesso antes de chamar o Adapter e abrir sessão. Erros do banco são convertidos em `AccessRecordPersistenceError`: a API responde 503 e o formulário informa indisponibilidade, sem criar sessão. A falha síncrona apenas no log mantém a autenticação e o registro. Essa separação evita perder estatísticas quando o coletor de stdout não existe. Um acesso representa credenciais aceitas, e não garante que o cookie posterior foi criado.
 
 A consulta do Repository fornece os registros aos relatórios HTML e CSV por período UTC, implementados com `AccessReportTemplate` e suas especializações na camada business (RF18, [ADR-0011](0011-template-method-de-relatorios.md)). A fachada verifica a permissão de Administrador antes de gerar as estatísticas. A tela `/access-reports` e a rota `GET /api/access-reports` oferecem o download traduzido, sem cache compartilhado, conforme a change `relatorio-de-acessos`.
+
+## Complemento: Observer (Sprint 6)
+
+Desde o [ADR-0014](0014-observer-de-autenticacao.md), o cliente do Target `AccessLogger` é `AccessLogObserver`, e a gravação do acesso fica em `AccessRecordObserver`. A ordem (gravar antes do log) e o tratamento de falhas descritos acima não mudaram.

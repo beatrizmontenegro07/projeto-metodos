@@ -21,16 +21,17 @@ src/
 │       └── patients/            ← /api/patients e /api/patients/[id]
 ├── components/                  ← ui: blocos de tela (menu lateral, cabeçalho, campos) e ui/ (shadcn/ui)
 ├── modules/                     ← business: uma pasta por capacidade
-│   ├── facade/                  ← FacadeSingletonController, o tipo Repositories e commands/ (Command, CommandInvoker e os comandos concretos)
+│   ├── facade/                  ← FacadeSingletonController, o tipo Repositories e commands/ (Command, CommandInvoker, AuthorizedCommand e os comandos concretos)
 │   ├── access-records/          ← AccessRecord, AccessRecordRepository e erro de persistência
-│   ├── auth/                    ← AuthenticationController, AccessLogger, permissões por papel e erros de login
+│   ├── auth/                    ← AuthenticationController, SignInObserver e seus observadores, AccessLogger, permissões por papel e erros de login
 │   ├── users/                   ← User, Role, regras, senha, erros, UserRepository e UserController
-│   └── patients/                ← Patient, Gender, LegalBasis, regras, erros, PatientRepository, PatientController e o Memento (PatientMemento, PatientUpdateHistory)
+│   └── patients/                ← Patient, Gender, LegalBasis, regras, erros, PatientRepository, PatientController, o Memento (PatientMemento, PatientUpdateHistory) e as estratégias de busca (PatientSearchStrategy)
 ├── infra/                       ← infra
 │   ├── access-records/          ← repositórios de acessos RAM e SQLite
 │   ├── logging/                 ← PinoAccessLogger adapta eventos de autenticação para Pino
 │   ├── facade.ts                ← getFacade(): monta a fachada com os repositórios escolhidos por STORAGE
-│   ├── repository-factory.ts     ← RepositoryFactory, seleção por STORAGE e família única por processo
+│   ├── repository-factory.ts     ← RepositoryFactory, e seleção por STORAGE
+│   ├── process-state.ts         ← dados únicos por processo: coleções em RAM e histórico de desfazer
 │   ├── in-memory-repository-factory.ts ← família de coleções RAM
 │   ├── sqlite-repository-factory.ts ← família SQLite com conexão compartilhada
 │   ├── storage-mechanism.ts     ← lê a variável STORAGE (memory ou sqlite)
@@ -46,9 +47,9 @@ src/
 
 ## 2. Diagrama de classes de projeto
 
-### Estado atual: Sprint 5 (Command e Memento)
+### Estado atual: Sprint 6
 
-O diagrama está dividido em três partes: a visão geral com a fachada, o módulo de usuários com a autenticação e o módulo de pacientes. Uma classe que aparece em mais de uma parte é a mesma.
+O diagrama está dividido em partes: a visão geral com a fachada (2.1), o módulo de usuários com a autenticação (2.2), o módulo de pacientes (2.3) e os padrões que cruzam módulos (2.4 em diante). Uma classe que aparece em mais de uma parte é a mesma.
 
 #### 2.1 Visão geral: fronteiras, fachada e repositórios
 
@@ -101,7 +102,7 @@ classDiagram
             +getPatient(actor, id) Promise~Patient~
             +searchPatients(actor, search) Promise~Patient[]~
             +countRegisteredEntities(actor) Promise~RegisteredEntityCounts~
-            -authorize(actor, permission) void
+            -executeAs(actor, permission, command) Promise~Result~
         }
         class Repositories {
             <<type>>
@@ -133,6 +134,9 @@ classDiagram
         class PatientController
         class CommandInvoker {
             <<Invoker>>
+        }
+        class AuthorizedCommand {
+            <<Proxy>>
         }
         class AccessRecordRepository {
             <<interface>>
@@ -202,8 +206,9 @@ classDiagram
     FacadeSingletonController --> UserController
     FacadeSingletonController --> AuthenticationController
     FacadeSingletonController --> PatientController
-    FacadeSingletonController ..> permissions : verifica o papel
-    FacadeSingletonController ..> AccessDeniedError : lança
+    FacadeSingletonController ..> AuthorizedCommand : protege os comandos (ver 2.6)
+    AuthorizedCommand ..> permissions : verifica o papel
+    AuthorizedCommand ..> AccessDeniedError : lança
     FacadeSingletonController ..> RegisteredEntityCounts : retorna
     FacadeSingletonController *-- CommandInvoker : executa cada operação (ver 2.4)
     permissions --> Permission
@@ -255,6 +260,8 @@ classDiagram
         }
         class AuthenticationController {
             -UserRepository repository
+            -SignInObserver[] observers
+            +subscribe(observer) void
             +signIn(credentials: SignInCredentials) Promise~User~
         }
         class UserRepository {
@@ -446,6 +453,9 @@ classDiagram
             +list(criteria: PatientCriteria) Promise~Patient[]~
             +count() Promise~number~
         }
+        class PatientSearchStrategy {
+            <<interface, Strategy>>
+        }
         class patientRules {
             <<module>>
             +normalizePatientInput(input, today) PatientData
@@ -544,6 +554,7 @@ classDiagram
     PatientController ..> PatientInput : recebe
     PatientController ..> patientRules : valida e normaliza com
     PatientController ..> PatientNotFoundError : lança
+    PatientController ..> PatientSearchStrategy : busca com (ver 2.7)
     Patient --> Gender
     Patient --> LegalBasis
     Patient "*" --> "1" User : cadastrado por
@@ -570,7 +581,7 @@ O paciente guarda o CPF e o telefone só com os dígitos, e a coluna `search_nam
 
 #### 2.4 Command e Memento (Sprint 5)
 
-Cada método da fachada cria um comando concreto, ligado ao seu receptor, e o executa pelo `CommandInvoker` ([ADR-0012](07-arquitetura/adr/0012-fachada-com-command.md)). A edição de paciente guarda um Memento antes de alterar os dados, e o desfazer o restaura ([ADR-0013](07-arquitetura/adr/0013-memento-para-desfazer-atualizacao.md)). O mesmo diagrama em PlantUML está em `docs/relatorio/codigos/command-memento.puml`.
+Cada método da fachada cria um comando concreto, ligado ao seu receptor, e o executa pelo `CommandInvoker` ([ADR-0012](07-arquitetura/adr/0012-fachada-com-command.md)). A edição de paciente guarda um Memento antes de alterar os dados, e o desfazer o restaura ([ADR-0013](07-arquitetura/adr/0013-memento-para-desfazer-atualizacao.md)). A versão colorida por padrão está em [Diagrama de classes final (C4) e padrões](09-padroes-c4.md).
 
 ```mermaid
 classDiagram
@@ -642,7 +653,7 @@ classDiagram
     }
 
     FacadeSingletonController *-- CommandInvoker
-    FacadeSingletonController *-- PatientUpdateHistory
+    FacadeSingletonController o-- PatientUpdateHistory
     FacadeSingletonController ..> Command : cria
     CommandInvoker ..> Command : execute
     Command <|.. UpdatePatientCommand
@@ -660,11 +671,170 @@ classDiagram
     PatientUpdateHistory o-- PatientMemento
 ```
 
-Os outros receptores de `OtherCommands` são `UserController`, `AuthenticationController` e `createAccessReport` (Template Method). A fachada verifica o papel antes de criar o comando. A tela `/patients/<id>` mostra "Desfazer última alteração" quando `canUndoPatientUpdate` é verdadeiro e chama a Server Action `undoPatientUpdate`; a API é `POST /api/patients/<id>/undo`.
+Os outros receptores de `OtherCommands` são `UserController`, `AuthenticationController` e `createAccessReport` (Template Method). A fachada envolve o comando num `AuthorizedCommand`, que verifica o papel antes de executá-lo (seção 2.6). A tela `/patients/<id>` mostra "Desfazer última alteração" quando `canUndoPatientUpdate` é verdadeiro e chama a Server Action `undoPatientUpdate`; a API é `POST /api/patients/<id>/undo`.
+
+#### 2.5 Observer na autenticação (Sprint 6)
+
+O controle de autenticação confere a senha e avisa os observadores inscritos pela fachada, um de cada vez e na ordem de inscrição ([ADR-0014](07-arquitetura/adr/0014-observer-de-autenticacao.md)).
+
+```mermaid
+classDiagram
+    direction LR
+
+    namespace business {
+        class FacadeSingletonController {
+            <<Client>>
+        }
+        class AuthenticationController {
+            <<Subject>>
+            -SignInObserver[] observers
+            +subscribe(observer) void
+            +signIn(credentials) Promise~User~
+            -notify(event) Promise~void~
+        }
+        class SignInObserver {
+            <<interface, Observer>>
+            +onSignIn(event) Promise~void~
+        }
+        class SignInEvent {
+            <<type>>
+            +number userId
+            +string occurredAt
+        }
+        class AccessRecordObserver {
+            <<ConcreteObserver>>
+            +onSignIn(event) Promise~void~
+        }
+        class AccessLogObserver {
+            <<ConcreteObserver>>
+            +onSignIn(event) Promise~void~
+        }
+        class AccessRecordRepository {
+            <<interface>>
+        }
+        class AccessLogger {
+            <<interface, Target>>
+        }
+    }
+
+    FacadeSingletonController ..> AuthenticationController : subscribe
+    FacadeSingletonController ..> AccessRecordObserver : 1º a ser inscrito
+    FacadeSingletonController ..> AccessLogObserver : 2º a ser inscrito
+    AuthenticationController o-- SignInObserver : notifica em ordem
+    AuthenticationController ..> SignInEvent : cria
+    SignInObserver <|.. AccessRecordObserver
+    SignInObserver <|.. AccessLogObserver
+    AccessRecordObserver --> AccessRecordRepository : grava (falha recusa o login)
+    AccessLogObserver --> AccessLogger : registra (falha é ignorada)
+```
+
+#### 2.6 Proxy de autorização (Sprint 6)
+
+Os comandos executados em nome de um usuário chegam ao `CommandInvoker` dentro de um `AuthorizedCommand`, que só executa o comando real se o papel tiver a permissão ([ADR-0015](07-arquitetura/adr/0015-proxy-de-autorizacao.md)). Este Proxy não tem relação com `src/proxy.ts`, o interceptador de requisições do Next.js.
+
+```mermaid
+classDiagram
+    direction LR
+
+    namespace business {
+        class FacadeSingletonController {
+            -executeAs(actor, permission, command) Promise~Result~
+        }
+        class CommandInvoker {
+            <<Client>>
+            +execute(command) Promise~Result~
+        }
+        class Command~Result~ {
+            <<interface, Subject>>
+            +execute() Promise~Result~
+        }
+        class AuthorizedCommand~Result~ {
+            <<Proxy>>
+            -Command~Result~ command
+            -User actor
+            -Permission permission
+            +execute() Promise~Result~
+        }
+        class ConcreteCommands {
+            <<RealSubject>>
+            AddUser, ListUsers, AddPatient, UpdatePatient
+            UndoPatientUpdate, CanUndoPatientUpdate
+            DeactivatePatient, ReactivatePatient
+            GetPatient, SearchPatients, GenerateAccessReport
+            +execute() Promise~Result~
+        }
+        class permissions {
+            <<module>>
+            +hasPermission(role, permission) boolean
+        }
+        class AccessDeniedError {
+            <<exception>>
+            ACCESS_DENIED
+        }
+    }
+
+    FacadeSingletonController ..> AuthorizedCommand : cria em executeAs
+    FacadeSingletonController *-- CommandInvoker
+    CommandInvoker ..> Command : execute
+    Command <|.. AuthorizedCommand
+    Command <|.. ConcreteCommands
+    AuthorizedCommand o-- Command : comando real
+    AuthorizedCommand ..> permissions : verifica o papel
+    AuthorizedCommand ..> AccessDeniedError : lança sem executar o comando
+```
+
+#### 2.7 Strategy na busca de pacientes (Sprint 6)
+
+O texto digitado decide a estratégia de busca (RF14): vazio lista todos, dígitos procuram um CPF e o restante procura um nome ([ADR-0016](07-arquitetura/adr/0016-strategy-de-busca-de-pacientes.md)).
+
+```mermaid
+classDiagram
+    direction LR
+
+    namespace business {
+        class PatientController {
+            <<Context>>
+            +search(search) Promise~Patient[]~
+        }
+        class selectPatientSearch {
+            <<function>>
+            +selectPatientSearch(text) PatientSearchStrategy
+        }
+        class PatientSearchStrategy {
+            <<interface, Strategy>>
+            +accepts(text) boolean
+            +toFilter(text) PatientFilter
+        }
+        class AllPatientsSearch {
+            <<ConcreteStrategy>>
+            sem filtro
+        }
+        class CpfPatientSearch {
+            <<ConcreteStrategy>>
+            cpfContains
+        }
+        class NamePatientSearch {
+            <<ConcreteStrategy, padrão>>
+            nameContains
+        }
+        class PatientRepository {
+            <<interface>>
+            +list(criteria) Promise~Patient[]~
+        }
+    }
+
+    PatientController ..> selectPatientSearch : escolhe pelo texto
+    PatientController ..> PatientSearchStrategy : toFilter
+    PatientController --> PatientRepository : list com filtro e situação
+    selectPatientSearch ..> PatientSearchStrategy : devolve
+    PatientSearchStrategy <|.. AllPatientsSearch
+    PatientSearchStrategy <|.. CpfPatientSearch
+    PatientSearchStrategy <|.. NamePatientSearch
+```
 
 ### Os dois mecanismos de persistência
 
-Os controles dependem só das interfaces `UserRepository`, `PatientRepository` e `AccessRecordRepository`. A variável `STORAGE`, lida uma única vez por `getRepositories`, seleciona uma implementação de `RepositoryFactory`: `InMemoryRepositoryFactory` ou `SqliteRepositoryFactory`. Essa Abstract Factory cria os três produtos da mesma família. A família fica em `globalThis` para preservar as coleções durante hot reload; a fábrica SQLite recebe uma conexão compartilhada pelos três repositórios (NF-MAN-01, [ADR-0009](07-arquitetura/adr/0009-fabrica-abstrata-de-repositorios.md)):
+Os controles dependem só das interfaces `UserRepository`, `PatientRepository` e `AccessRecordRepository`. A variável `STORAGE`, lida uma única vez por `getRepositories`, seleciona uma implementação de `RepositoryFactory`: `InMemoryRepositoryFactory` ou `SqliteRepositoryFactory`. Essa Abstract Factory cria os três produtos da mesma família. As coleções em RAM e o histórico de desfazer ficam em `globalThis` (`getProcessState`), porque o Next.js executa uma cópia dos módulos para as telas e outra para a API ([ADR-0017](07-arquitetura/adr/0017-estado-unico-por-processo.md)); a fábrica SQLite recebe uma conexão compartilhada pelos três repositórios (NF-MAN-01, [ADR-0009](07-arquitetura/adr/0009-fabrica-abstrata-de-repositorios.md)):
 
 | `STORAGE` | Implementações | Comportamento |
 |---|---|---|
@@ -675,25 +845,28 @@ As implementações de cada entidade passam pelos mesmos testes de contrato (`us
 
 ## 3. Padrões de projeto utilizados
 
-Preencha uma linha por padrão aplicado. Cada padrão relevante também tem um ADR.
+O diagrama final com todos os padrões, identificados por cores, e a descrição de cada um estão em [Diagrama de classes final (C4) e padrões](09-padroes-c4.md). Esta tabela é o resumo; cada padrão também tem um ADR.
 
 | Padrão | Sprint | Classes participantes (papel no padrão) | Problema que resolve no projeto | ADR |
 |---|---|---|---|---|
-| Singleton | S3 | `FacadeSingletonController` (singleton: construtor privado, campo estático `instance`, `getInstance`) | Os controles e os repositórios são montados uma única vez por processo, e todas as telas e rotas usam a mesma instância | [ADR-0007](07-arquitetura/adr/0007-fachada-unica.md) |
+| Singleton | S3 | `FacadeSingletonController` (singleton: construtor privado, campo estático `instance`, `getInstance`) | Os controles e os repositórios são montados uma única vez por cópia do módulo; telas e API compartilham os mesmos dados | [ADR-0007](07-arquitetura/adr/0007-fachada-unica.md), [ADR-0017](07-arquitetura/adr/0017-estado-unico-por-processo.md) |
 | Facade | S3 | `FacadeSingletonController` (fachada); `UserController`, `AuthenticationController`, `PatientController` (subsistema); páginas, Server Actions e rotas de API (clientes) | As fronteiras chamam um só objeto, com um método por caso de uso, e a verificação do papel (NF-SEG-02) fica num só lugar; `countRegisteredEntities` informa quantas entidades estão cadastradas | [ADR-0007](07-arquitetura/adr/0007-fachada-unica.md) |
 | Repository | S4 | `UserRepository`, `PatientRepository`, `AccessRecordRepository` (contratos); `InMemoryUserRepository`, `SqliteUserRepository`, `InMemoryPatientRepository`, `SqlitePatientRepository`, `InMemoryAccessRecordRepository`, `SqliteAccessRecordRepository` (implementações) | Os controles dependem dos contratos de negócio, sem conhecer o armazenamento | [ADR-0006](07-arquitetura/adr/0006-repositorio-de-usuarios.md), [ADR-0009](07-arquitetura/adr/0009-fabrica-abstrata-de-repositorios.md) |
 | Abstract Factory | S4 | `RepositoryFactory` (fábrica abstrata); `InMemoryRepositoryFactory`, `SqliteRepositoryFactory` (fábricas concretas); `UserRepository`, `PatientRepository`, `AccessRecordRepository` (produtos abstratos) | Cria uma família de repositórios compatíveis, selecionada uma vez por `STORAGE` | [ADR-0009](07-arquitetura/adr/0009-fabrica-abstrata-de-repositorios.md) |
-| Adapter | S4 | `AuthenticationController` (cliente); `AccessLogger` (Target); `PinoAccessLogger` (Adapter); `Logger` do Pino (Adaptee) | Traduz eventos de autenticação para log JSON sem acoplar business à biblioteca | [ADR-0010](07-arquitetura/adr/0010-adapter-de-log-de-acessos.md) |
+| Adapter | S4 | `AccessLogObserver` (cliente); `AccessLogger` (Target); `PinoAccessLogger` (Adapter); `Logger` do Pino (Adaptee) | Traduz eventos de autenticação para log JSON sem acoplar business à biblioteca | [ADR-0010](07-arquitetura/adr/0010-adapter-de-log-de-acessos.md) |
 | Template Method | S4 | `AccessReportTemplate.generate` (Template Method), `render` (operação abstrata), `HtmlAccessReport` e `CsvAccessReport` (subclasses) | Reutiliza validação, filtragem e agregação de acessos em formatos diferentes | [ADR-0011](07-arquitetura/adr/0011-template-method-de-relatorios.md) |
 | Command | S5 | `Command<Result>` (Command); `UpdatePatientCommand`, `UndoPatientUpdateCommand` e um comando por operação da fachada (ConcreteCommand); `CommandInvoker` (Invoker); `UserController`, `AuthenticationController`, `PatientController`, `createAccessReport` (Receiver); `FacadeSingletonController` (Client) | Cada operação da fachada vira um objeto executado de forma uniforme por um Invoker, e a edição de paciente pode guardar o estado para o desfazer | [ADR-0012](07-arquitetura/adr/0012-fachada-com-command.md) |
 | Memento | S5 | `PatientController` (Originator); `PatientMemento` (Memento); `PatientUpdateHistory` (Caretaker) | Desfazer a última alteração do paciente (RF19) sem expor o estado fora do Originator | [ADR-0013](07-arquitetura/adr/0013-memento-para-desfazer-atualizacao.md) |
+| Observer | S6 | `AuthenticationController` (Subject); `SignInObserver` (Observer); `AccessRecordObserver`, `AccessLogObserver` (ConcreteObserver); `SignInEvent` (evento) | Gravar o acesso (RF17) e emitir o log (NF-SEG-04) após o login, sem que a autenticação conheça quem reage a ela | [ADR-0014](07-arquitetura/adr/0014-observer-de-autenticacao.md) |
+| Proxy | S6 | `Command<Result>` (Subject); `AuthorizedCommand` (Proxy de proteção); os comandos executados em nome de um usuário (RealSubject); `CommandInvoker` (Client) | Só executar a operação se o papel do usuário tiver a permissão (NF-SEG-02), sem repetir a verificação em cada método da fachada | [ADR-0015](07-arquitetura/adr/0015-proxy-de-autorizacao.md) |
+| Strategy | S6 | `PatientController` (Context); `PatientSearchStrategy` (Strategy); `AllPatientsSearch`, `CpfPatientSearch`, `NamePatientSearch` (ConcreteStrategy) | Escolher como buscar pacientes pelo texto digitado (RF14), sem condicionais no controle | [ADR-0016](07-arquitetura/adr/0016-strategy-de-busca-de-pacientes.md) |
 
 ### Adapter de log de autenticação
 
 ```mermaid
 classDiagram
     namespace business {
-        class AuthenticationController
+        class AccessLogObserver
         class AccessLogger {
             <<interface, Target>>
             +recordSignIn(userId) void
@@ -712,12 +885,12 @@ classDiagram
             +info(object) void
         }
     }
-    AuthenticationController --> AccessLogger : usa após verificar senha
+    AccessLogObserver --> AccessLogger : usa após o acesso ser gravado
     AccessLogger <|.. PinoAccessLogger
     PinoAccessLogger --> Logger : adapta para info
 ```
 
-A montagem em `infra/facade.ts` injeta o Adapter pela fachada. O controle transmite somente o ID do usuário; o Adapter produz `USER_SIGNED_IN` e Pino acrescenta o horário. O log vai para stdout e não garante persistência para relatórios. Falhas síncronas de emissão não recusam credenciais válidas (NF-SEG-04, [ADR-0010](07-arquitetura/adr/0010-adapter-de-log-de-acessos.md)).
+A montagem em `infra/facade.ts` injeta o Adapter pela fachada, que o entrega a `AccessLogObserver` (seção 2.5). O observador transmite somente o ID do usuário; o Adapter produz `USER_SIGNED_IN` e Pino acrescenta o horário. O log vai para stdout e não garante persistência para relatórios. Falhas síncronas de emissão não recusam credenciais válidas (NF-SEG-04, [ADR-0010](07-arquitetura/adr/0010-adapter-de-log-de-acessos.md)).
 
 ## Relatórios de acesso — Template Method
 

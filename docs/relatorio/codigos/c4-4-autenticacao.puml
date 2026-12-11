@@ -1,0 +1,59 @@
+@startuml c4-4-autenticacao
+!include padroes.iuml
+title C4 nível 4: Observer e Adapter
+left to right direction
+class AuthenticationController $cor("Observer") {
+  $papel("Observer", "sujeito")
+  --
+  -observers: SignInObserver[]
+  --
+  +subscribe(observer)
+  +signIn(credentials): Promise<User>
+  -notify(event): Promise<void>
+}
+interface SignInObserver $cor("Observer") {
+  $papel("Observer", "observador")
+  --
+  +onSignIn(event: SignInEvent): Promise<void>
+}
+class AccessRecordObserver $cor("Observer") {
+  $papel("Observer", "observador concreto")
+  --
+  +onSignIn(event): Promise<void>
+}
+class AccessLogObserver $cor("Observer") {
+  $papel("Observer", "observador concreto")
+  $papel("Adapter", "cliente")
+  --
+  +onSignIn(event): Promise<void>
+}
+interface AccessRecordRepository $cor("Repository") {
+  $papel("Repository", "contrato")
+  --
+  +add(record): Promise<void>
+}
+interface AccessLogger $cor("Adapter") {
+  $papel("Adapter", "target")
+  --
+  +recordSignIn(userId)
+}
+class PinoAccessLogger $cor("Adapter") {
+  $papel("Adapter", "adapter")
+  --
+  -logger: Logger
+  --
+  +recordSignIn(userId)
+}
+class "Logger do Pino" as Logger $cor("Adapter") {
+  $papel("Adapter", "adaptee")
+  --
+  +info(object)
+}
+AuthenticationController o-- SignInObserver : notifica em ordem
+SignInObserver <|.. AccessRecordObserver
+SignInObserver <|.. AccessLogObserver
+AccessRecordObserver --> AccessRecordRepository : grava o acesso
+AccessLogObserver --> AccessLogger : registra o login
+AccessLogger <|.. PinoAccessLogger
+PinoAccessLogger --> Logger : adapta para info
+@enduml

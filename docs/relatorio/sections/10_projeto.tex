@@ -1,7 +1,7 @@
 \section{Projeto}
 \sloppy
 
-Esta seção reúne o projeto detalhado das Sprints 4 (Padrões 2) e 5 (Padrões 3), espelhando \path|docs/08-projeto.md| e os ADRs em \path|docs/07-arquitetura/adr/|. Os nomes de classes são os do código, em inglês (ADR-0005).
+Esta seção reúne o projeto detalhado do sistema até a Sprint 6, espelhando \path|docs/08-projeto.md|, \path|docs/09-padroes-c4.md| e os ADRs em \path|docs/07-arquitetura/adr/|. Os nomes de classes são os do código, em inglês (ADR-0005).
 
 \subsection{Divisão de pacotes}
 
@@ -17,11 +17,11 @@ As camadas da disciplina (\textbf{ui}, \textbf{business} e \textbf{infra}) corre
 \textbf{Camada} & \textbf{Pasta} & \textbf{Conteúdo} \\ \hline
 \endhead
 ui & \path|src/app/|, \path|src/components/|, \path|src/i18n/| & Telas (inclusive \path|/access-reports|), Server Actions, rotas de API (inclusive \path|GET /api/access-reports|) e textos traduzidos. \\ \hline
-business & \path|src/modules/facade/| & \path|FacadeSingletonController|, o tipo \path|Repositories| e \path|commands/| (\path|Command|, \path|CommandInvoker| e os comandos concretos). \\ \hline
+business & \path|src/modules/facade/| & \path|FacadeSingletonController|, o tipo \path|Repositories| e \path|commands/| (\path|Command|, \path|CommandInvoker|, \path|AuthorizedCommand| e os comandos concretos). \\ \hline
 business & \path|src/modules/access-records/| & \path|AccessRecord|, \path|AccessRecordRepository| e erro de persistência. \\ \hline
 business & \path|src/modules/access-reports/| & \path|AccessReportTemplate|, \path|HtmlAccessReport| e \path|CsvAccessReport|. \\ \hline
-business & \path|src/modules/auth/| & \path|AuthenticationController|, \path|AccessLogger|, permissões por papel e erros de login. \\ \hline
-business & \path|src/modules/users/|, \path|src/modules/patients/| & Entidades, regras, erros, interfaces dos repositórios e controles; em \path|patients/|, também o Memento (\path|PatientMemento| e \path|PatientUpdateHistory|). \\ \hline
+business & \path|src/modules/auth/| & \path|AuthenticationController|, \path|SignInObserver| e seus observadores, \path|AccessLogger|, permissões por papel e erros de login. \\ \hline
+business & \path|src/modules/users/|, \path|src/modules/patients/| & Entidades, regras, erros, interfaces dos repositórios e controles; em \path|patients/|, também o Memento (\path|PatientMemento| e \path|PatientUpdateHistory|) e as estratégias de busca (\path|PatientSearchStrategy|). \\ \hline
 infra & \path|src/infra/repository-factory.ts| & \path|RepositoryFactory|, seleção por \path|STORAGE| e família única por processo. \\ \hline
 infra & \path|src/infra/in-memory-repository-factory.ts|, \path|src/infra/sqlite-repository-factory.ts| & Famílias de repositórios em RAM e SQLite (conexão compartilhada). \\ \hline
 infra & \path|src/infra/users/|, \path|src/infra/patients/|, \path|src/infra/access-records/| & Repositórios RAM e SQLite de cada entidade. \\ \hline
@@ -32,12 +32,12 @@ infra & \path|src/infra/facade.ts|, \path|src/infra/auth/|, \path|src/db/| & Mon
 
 \subsection{Diagrama de classes de projeto}
 
-O diagrama separa as camadas \textbf{business} e \textbf{infra} para todas as entidades persistidas (\path|User|, \path|Patient| e \path|AccessRecord|). Em business ficam a fachada, os controles, as entidades, as interfaces dos repositórios, o Target \path|AccessLogger| e o Template Method dos relatórios. Em infra ficam a montagem da fachada, a Abstract Factory com as famílias RAM e SQLite, as implementações dos repositórios e o Adapter de log. A biblioteca Pino aparece como pacote externo (Adaptee). Na Sprint 5, a fachada passou a ser o cliente do padrão Command: o pacote \path|commands| reúne a interface \path|Command|, o \path|CommandInvoker| e os comandos concretos, e o Memento do paciente (\path|PatientMemento| e \path|PatientUpdateHistory|) aparece ligado a \path|PatientController|.
+O diagrama de classes final é o nível 4 (código) do modelo C4: amplia os componentes do nível 3, mostrados na seção de arquitetura, nas camadas \textbf{ui}, \textbf{business} e \textbf{infra}. A cor de cada classe indica seu padrão principal, e as etiquetas dentro dela mostram todos os padrões de que participa e o papel em cada um. \path|FacadeSingletonController| tem duas cores porque é Facade e Singleton. As classes brancas não participam de nenhum padrão. As classes de erro e os módulos de regras estão em \path|docs/08-projeto.md|.
 
 \begin{landscape}
 \begin{figure}[H]\centering
 \includegraphics[width=\linewidth,height=0.82\textheight,keepaspectratio]{images/classes-de-projeto.png}
-\caption{Classes de projeto da Sprint 5, com as camadas business e infra, o Command e o Memento.}
+\caption{C4 nível 4: classes do CliniCore, com uma cor para cada um dos 11 padrões de projeto.}
 \end{figure}
 \end{landscape}
 
@@ -45,7 +45,7 @@ O diagrama separa as camadas \textbf{business} e \textbf{infra} para todas as en
 
 \subsubsection{Facade e Singleton (Sprint 3)}
 
-\path|FacadeSingletonController| é o ponto único de entrada da camada business. As fronteiras chamam um só objeto, com um método por caso de uso, e a verificação do papel (NF-SEG-02) fica num só lugar; \path|countRegisteredEntities| informa quantas entidades estão cadastradas. O construtor é privado e a instância fica no campo estático \path|instance|, obtida por \path|getInstance|: os controles e os repositórios são montados uma única vez por processo (ADR-0007). Na Sprint 4, a fachada ganhou \path|generateAccessReport| e passou a receber o logger de autenticação.
+\path|FacadeSingletonController| é o ponto único de entrada da camada business. As fronteiras chamam um só objeto, com um método por caso de uso, e a verificação do papel (NF-SEG-02) fica num só lugar; \path|countRegisteredEntities| informa quantas entidades estão cadastradas. O construtor é privado e a instância fica no campo estático \path|instance|, obtida por \path|getInstance|: os controles e os repositórios são montados uma única vez e reutilizados (ADR-0007). O Next.js executa uma cópia dos módulos para as telas e outra para a API; as duas compartilham os dados e o histórico de desfazer (ADR-0017). Na Sprint 4, a fachada ganhou \path|generateAccessReport| e passou a receber o logger de autenticação.
 
 \subsubsection{Repository}
 
@@ -53,7 +53,12 @@ O diagrama separa as camadas \textbf{business} e \textbf{infra} para todas as en
 
 \subsubsection{Abstract Factory}
 
-\path|RepositoryFactory| é a fábrica abstrata, com \path|createUserRepository|, \path|createPatientRepository| e \path|createAccessRecordRepository|. \path|InMemoryRepositoryFactory| cria a família RAM; \path|SqliteRepositoryFactory| recebe uma conexão e cria os repositórios SQLite sobre ela. \path|createRepositoryFactory| seleciona a fábrica concreta, e \path|getRepositories| lê e valida \path|STORAGE| uma vez e guarda a promessa da família em \path|globalThis|, compartilhada inclusive por chamadas concorrentes. Assim, todas as entidades usam o mesmo mecanismo, o que é necessário porque cada paciente e cada registro de acesso referenciam \path|users| (ADR-0009).
+\path|RepositoryFactory| é a fábrica abstrata, com \path|createUserRepository|, \path|createPatientRepository| e \path|createAccessRecordRepository|. \path|InMemoryRepositoryFactory| cria a família RAM; \path|SqliteRepositoryFactory| recebe uma conexão e cria os repositórios SQLite sobre ela. \path|createRepositoryFactory| seleciona a fábrica concreta, e \path|getRepositories| lê e valida \path|STORAGE| uma vez e reutiliza a mesma família nas chamadas seguintes. As coleções em RAM ficam em \path|globalThis|, compartilhadas entre telas e API (ADR-0017). Assim, todas as entidades usam o mesmo mecanismo, o que é necessário porque cada paciente e cada registro de acesso referenciam \path|users| (ADR-0009).
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth,height=0.4\textheight,keepaspectratio]{images/c4-4-persistencia.png}
+\caption{C4 nível 4: Repository e Abstract Factory.}
+\end{figure}
 
 \subsubsection{Adapter}
 
@@ -64,22 +69,22 @@ O Adapter de objeto, por composição, isola a biblioteca de log Pino da camada 
 \begin{longtable}{|p{0.2\textwidth}|p{\dimexpr0.8\textwidth-4\tabcolsep-3\arrayrulewidth\relax}|}
 \hline
 \textbf{Papel} & \textbf{Participante} \\ \hline
-Cliente & \path|AuthenticationController| \\ \hline
+Cliente & \path|AccessLogObserver| \\ \hline
 Target & \path|AccessLogger|, interface de business com \path|recordSignIn(userId)| \\ \hline
 Adapter & \path|PinoAccessLogger|, em \path|src/infra/logging/| \\ \hline
 Adaptee & \path|Logger| da biblioteca Pino, método \path|info(object)| \\ \hline
 \end{longtable}
 }
 
-O Adapter converte \path|recordSignIn(id)| em \path|info({ event: "USER_SIGNED_IN", userId: id })|; Pino acrescenta o horário e escreve JSON em stdout. A montagem em \path|infra/facade.ts| injeta o Adapter na fachada, que o entrega ao controle. O log é operacional e de melhor esforço: exceções síncronas na emissão não impedem uma autenticação válida, e os relatórios não dependem dessa saída (NF-SEG-04, ADR-0010).
+O Adapter converte \path|recordSignIn(id)| em \path|info({ event: "USER_SIGNED_IN", userId: id })|; Pino acrescenta o horário e escreve JSON em stdout. A montagem em \path|infra/facade.ts| injeta o Adapter na fachada, que o entrega a \path|AccessLogObserver|. O log é operacional e de melhor esforço: exceções síncronas na emissão não impedem uma autenticação válida, e os relatórios não dependem dessa saída (NF-SEG-04, ADR-0010).
 
 \subsubsection{Template Method}
 
-\path|AccessReportTemplate.generate| é o Template Method: valida o período UTC, consulta \path|AccessRecordRepository|, filtra \path|[início, fim)|, agrega por usuário e chama a operação abstrata \path|render|. \path|HtmlAccessReport| e \path|CsvAccessReport| especializam somente a renderização. A contagem inclui registros repetidos, o último acesso é o máximo cronológico, as linhas são ordenadas por ID e o total geral conta todos os registros do período. HTML escapa texto; CSV usa campos entre aspas, escape de aspas e CRLF. Os textos chegam por \path|ReportLabels|, o que permite a tradução na fronteira sem dependência de next-intl em business. Um novo formato implementa \path|render| e reutiliza o mesmo algoritmo (ADR-0011).
+\path|AccessReportTemplate.generate| é o Template Method: valida o período UTC, consulta \path|AccessRecordRepository|, filtra \path|[início, fim)|, agrega por usuário e chama a operação abstrata \path|render|. \path|HtmlAccessReport| e \path|CsvAccessReport| especializam somente a renderização. A contagem inclui registros repetidos, o último acesso é o máximo cronológico, as linhas são ordenadas por ID e o total geral conta todos os registros do período. HTML escapa texto; CSV usa campos entre aspas, escape de aspas e CRLF. Os textos chegam por \path|ReportLabels|, o que permite a tradução na fronteira sem dependência de next-intl em business. Um novo formato implementa \path|render| e reutiliza o mesmo algoritmo (ADR-0011). O mapa \path|REPORT_BY_FORMAT| liga cada formato à sua classe, e a função que cria o relatório não muda quando surge um formato.
 
 \subsubsection{Command (Sprint 5)}
 
-Cada operação de \path|FacadeSingletonController| virou um comando. A fachada verifica o papel, cria o comando concreto ligado ao seu receptor e aos argumentos da chamada e o entrega a \path|CommandInvoker.execute|, que conhece só a interface \path|Command| (ADR-0012). As assinaturas públicas da fachada não mudaram, e ela continua Singleton.
+Cada operação de \path|FacadeSingletonController| virou um comando. A fachada cria o comando concreto ligado ao seu receptor e aos argumentos da chamada e o entrega a \path|CommandInvoker.execute|, que conhece só a interface \path|Command| (ADR-0012). Desde a Sprint 6, a verificação do papel é feita pelo Proxy. As assinaturas públicas da fachada não mudaram, e ela continua Singleton.
 
 {\small
 \renewcommand{\arraystretch}{1.2}
@@ -112,8 +117,64 @@ Caretaker & \path|PatientUpdateHistory|: uma pilha de mementos por paciente, gua
 O histórico fica na memória do processo, dentro da instância única da fachada, para os dois mecanismos de \path|STORAGE|; reiniciar o servidor apaga o histórico, não os dados. Na tela \path|/patients/<id>|, o botão ``Desfazer última alteração'' aparece quando \path|canUndoPatientUpdate| é verdadeiro; a API é \path|POST /api/patients/<id>/undo|.
 
 \begin{figure}[H]\centering
-\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]{images/command-memento.png}
-\caption{Command e Memento na camada business (Sprint 5).}
+\includegraphics[width=\linewidth,height=0.8\textheight,keepaspectratio]{images/c4-4-fachada-e-comandos.png}
+\caption{C4 nível 4: Singleton, Facade, Command, Proxy e Memento.}
+\end{figure}
+
+\subsubsection{Observer (Sprint 6)}
+
+Depois de conferir a senha, a autenticação avisa os observadores inscritos, sem saber quem são (ADR-0014). Eles são avisados um de cada vez, na ordem de inscrição: o acesso é gravado antes do log (RF17). Uma falha ao gravar o acesso recusa o login; uma falha no log é ignorada (NF-SEG-04).
+
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{longtable}{|p{0.2\textwidth}|p{\dimexpr0.8\textwidth-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\textbf{Papel} & \textbf{Participante} \\ \hline
+Subject & \path|AuthenticationController|, com \path|subscribe(observer)| \\ \hline
+Observer & \path|SignInObserver|, com \path|onSignIn(event)| \\ \hline
+ConcreteObserver & \path|AccessRecordObserver| (grava o acesso) e \path|AccessLogObserver| (emite o log) \\ \hline
+\end{longtable}
+}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth,height=0.3\textheight,keepaspectratio]{images/c4-4-autenticacao.png}
+\caption{C4 nível 4: Observer e Adapter na autenticação.}
+\end{figure}
+
+\subsubsection{Proxy (Sprint 6)}
+
+Cada comando executado em nome de um usuário chega ao Invoker dentro de um proxy de proteção, que só executa o comando real se o papel tiver a permissão (NF-SEG-02, ADR-0015). Antes, a mesma verificação se repetia em 11 métodos da fachada. Este padrão não tem relação com o arquivo \path|src/proxy.ts|, o interceptador de requisições do Next.js.
+
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{longtable}{|p{0.2\textwidth}|p{\dimexpr0.8\textwidth-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\textbf{Papel} & \textbf{Participante} \\ \hline
+Subject & \path|Command<Result>| \\ \hline
+Proxy & \path|AuthorizedCommand| \\ \hline
+RealSubject & os oito comandos de pacientes, \path|AddUserCommand|, \path|ListUsersCommand| e \path|GenerateAccessReportCommand| \\ \hline
+Client & \path|CommandInvoker| \\ \hline
+\end{longtable}
+}
+
+\subsubsection{Strategy (Sprint 6)}
+
+A busca de pacientes tem um só campo, e o texto digitado decide a estratégia (RF14, ADR-0016): vazio lista todos, dígitos procuram um CPF e qualquer outro texto procura um nome.
+
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{longtable}{|p{0.2\textwidth}|p{\dimexpr0.8\textwidth-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\textbf{Papel} & \textbf{Participante} \\ \hline
+Context & \path|PatientController| \\ \hline
+Strategy & \path|PatientSearchStrategy|, com \path|accepts(text)| e \path|toFilter(text)| \\ \hline
+ConcreteStrategy & \path|AllPatientsSearch|, \path|CpfPatientSearch| e \path|NamePatientSearch| \\ \hline
+\end{longtable}
+}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth,height=0.4\textheight,keepaspectratio]{images/c4-4-busca-e-relatorios.png}
+\caption{C4 nível 4: Strategy na busca de pacientes e Template Method nos relatórios.}
 \end{figure}
 
 \subsection{Tabela de padrões}
@@ -128,14 +189,17 @@ O histórico fica na memória do processo, dentro da instância única da fachad
 \hline
 \textbf{Padrão} & \textbf{Sprint} & \textbf{Classes participantes (papel no padrão)} & \textbf{Problema que resolve} & \textbf{ADR} \\ \hline
 \endhead
-\raggedright Singleton & S3 & \raggedright \path|FacadeSingletonController| (singleton: construtor privado, campo estático \path|instance|, \path|getInstance|) & \raggedright Os controles e os repositórios são montados uma única vez por processo, e todas as telas e rotas usam a mesma instância & 0007 \tabularnewline \hline
+\raggedright Singleton & S3 & \raggedright \path|FacadeSingletonController| (singleton: construtor privado, campo estático \path|instance|, \path|getInstance|) & \raggedright Os controles e os repositórios são montados uma única vez; telas e API compartilham os mesmos dados & 0007, 0017 \tabularnewline \hline
 \raggedright Facade & S3 & \raggedright \path|FacadeSingletonController| (fachada); \path|UserController|, \path|AuthenticationController|, \path|PatientController| (subsistema); páginas, Server Actions e rotas de API (clientes) & \raggedright As fronteiras chamam um só objeto, com um método por caso de uso, e a verificação do papel fica num só lugar & 0007 \tabularnewline \hline
 \raggedright Repository & S4 & \raggedright \path|UserRepository|, \path|PatientRepository|, \path|AccessRecordRepository| (contratos); implementações \path|InMemory*| e \path|Sqlite*| de cada entidade & \raggedright Os controles dependem dos contratos de negócio, sem conhecer o armazenamento & 0006, 0009 \tabularnewline \hline
 \raggedright Abstract Factory & S4 & \raggedright \path|RepositoryFactory| (fábrica abstrata); \path|InMemoryRepositoryFactory|, \path|SqliteRepositoryFactory| (fábricas concretas); os três repositórios (produtos abstratos) & \raggedright Cria uma família de repositórios compatíveis, selecionada uma vez por \path|STORAGE| & 0009 \tabularnewline \hline
-\raggedright Adapter & S4 & \raggedright \path|AuthenticationController| (cliente); \path|AccessLogger| (Target); \path|PinoAccessLogger| (Adapter); \path|Logger| do Pino (Adaptee) & \raggedright Traduz eventos de autenticação para log JSON sem acoplar business à biblioteca & 0010 \tabularnewline \hline
+\raggedright Adapter & S4 & \raggedright \path|AccessLogObserver| (cliente); \path|AccessLogger| (Target); \path|PinoAccessLogger| (Adapter); \path|Logger| do Pino (Adaptee) & \raggedright Traduz eventos de autenticação para log JSON sem acoplar business à biblioteca & 0010 \tabularnewline \hline
 \raggedright Template Method & S4 & \raggedright \path|AccessReportTemplate.generate| (Template Method), \path|render| (operação abstrata), \path|HtmlAccessReport| e \path|CsvAccessReport| (subclasses) & \raggedright Reutiliza validação, filtragem e agregação de acessos em formatos diferentes & 0011 \tabularnewline \hline
 \raggedright Command & S5 & \raggedright \path|Command| (Command); um comando concreto por operação da fachada (ConcreteCommand); \path|CommandInvoker| (Invoker); controles e Template Method dos relatórios (Receiver); \path|FacadeSingletonController| (Client) & \raggedright Cada operação da fachada vira um objeto executado de forma uniforme, e a edição pode guardar o estado para o desfazer & 0012 \tabularnewline \hline
 \raggedright Memento & S5 & \raggedright \path|PatientController| (Originator); \path|PatientMemento| (Memento); \path|PatientUpdateHistory| (Caretaker) & \raggedright Desfazer a última alteração do paciente sem expor o estado fora do Originator & 0013 \tabularnewline \hline
+\raggedright Observer & S6 & \raggedright \path|AuthenticationController| (Subject); \path|SignInObserver| (Observer); \path|AccessRecordObserver|, \path|AccessLogObserver| (ConcreteObserver) & \raggedright Gravar o acesso e emitir o log após o login, sem que a autenticação conheça quem reage a ela & 0014 \tabularnewline \hline
+\raggedright Proxy & S6 & \raggedright \path|Command| (Subject); \path|AuthorizedCommand| (Proxy); comandos executados em nome de um usuário (RealSubject); \path|CommandInvoker| (Client) & \raggedright Só executar a operação se o papel tiver a permissão, com a verificação num só lugar & 0015 \tabularnewline \hline
+\raggedright Strategy & S6 & \raggedright \path|PatientController| (Context); \path|PatientSearchStrategy| (Strategy); \path|AllPatientsSearch|, \path|CpfPatientSearch|, \path|NamePatientSearch| (ConcreteStrategy) & \raggedright Escolher como buscar pacientes pelo texto digitado & 0016 \tabularnewline \hline
 \end{longtable}
 }
 
@@ -149,6 +213,18 @@ O histórico fica na memória do processo, dentro da instância única da fachad
 
 \subsection{Decisões de arquitetura da Sprint 5}
 
-\paragraph{ADR-0012: fachada baseada em Command.} A Sprint 5 pede que a fachada use Command. Decisão: cada operação vira um comando concreto, executado por \path|CommandInvoker|; a fachada é o cliente, verifica o papel antes de criar o comando e continua sendo a única entrada da camada business. Alternativas descartadas: fronteiras criando os comandos (espalharia a verificação de papel pela camada ui) e autorização dentro do Invoker. Consequência: um novo caso de uso é um novo comando e um método na fachada, sem mudar o Invoker.
+\paragraph{ADR-0012: fachada baseada em Command.} A Sprint 5 pede que a fachada use Command. Decisão: cada operação vira um comando concreto, executado por \path|CommandInvoker|; a fachada é o cliente e continua sendo a única entrada da camada business. Alternativas descartadas: fronteiras criando os comandos (espalharia a verificação de papel pela camada ui) e autorização dentro do Invoker. Consequência: um novo caso de uso é um novo comando e um método na fachada, sem mudar o Invoker.
 
 \paragraph{ADR-0013: Memento para desfazer a última atualização do paciente.} \path|PatientController| é o Originator, \path|PatientMemento| guarda uma cópia imutável dos dados e \path|PatientUpdateHistory| é o Caretaker, com uma pilha por paciente. O memento só entra no histórico depois de uma edição aceita e só sai depois de uma restauração bem sucedida. Alternativas descartadas: tabela de histórico no banco (exige migração e não é pedida agora), estado guardado no próprio comando e um único memento global. Consequência: o histórico se perde ao reiniciar o servidor e, com várias instâncias, cada uma tem o seu.
+
+\subsection{Decisões de arquitetura da Sprint 6}
+
+\paragraph{ADR-0014: Observer para as reações à autenticação.} O controle de autenticação conhecia o repositório de acessos e o logger, desnecessários para validar credenciais. Decisão: avisar observadores em sequência, com a ordem e o tratamento de falhas exigidos pelo RF17. Alternativas descartadas: notificação em paralelo e \path|EventEmitter| do Node.js, que não espera observadores assíncronos. Consequência: a ordem de inscrição, definida na fachada, tem significado e é coberta por testes.
+
+\paragraph{ADR-0015: Proxy de proteção para autorizar os comandos.} Esquecer a verificação repetida em cada método deixaria uma operação aberta a qualquer papel. Decisão: \path|AuthorizedCommand| envolve o comando real. Alternativas descartadas: verificação no Invoker e Decorator, cuja intenção é acrescentar comportamento, e não controlar o acesso. Consequência: o comando é criado antes da verificação, por isso seus construtores não podem ter efeitos.
+
+\paragraph{ADR-0016: Strategy para a busca de pacientes.} As condicionais da busca ficavam no controle, junto do cadastro e da edição. Decisão: uma estratégia por forma de buscar, escolhida pelo texto. Alternativa descartada: um seletor na tela, que acrescentaria um campo. Consequência: buscar por um campo novo exige a estratégia e também o critério nos dois repositórios.
+
+\paragraph{ADR-0017: estado único por processo, compartilhado entre telas e API.} O Next.js executa uma cópia dos módulos para as telas e outra para a API. Cada fachada tinha seu histórico de desfazer, e os erros lançados por uma cópia não eram reconhecidos pela outra. Decisão: compartilhar em \path|globalThis| só os dados (coleções em RAM e mementos); cada cópia cria seus próprios objetos sobre eles. Alternativa descartada: compartilhar a fachada inteira, que levaria todos os erros de domínio a cruzar as cópias.
+
+\paragraph{ADR-0018: inativar o paciente em vez de excluir.} Apagar o cadastro deixaria sem identificação o histórico do paciente, e a Lei nº 13.787/2018 exige guardar o prontuário por pelo menos 20 anos. Decisão, aplicada desde a Sprint 3: remover é inativar, com todos os dados mantidos e a possibilidade de reativar (RF13). Alternativas descartadas: exclusão definitiva, tabela de arquivo e anonimização. Consequência: um pedido de eliminação de dados pela LGPD exigirá uma operação própria.

@@ -1,9 +1,10 @@
 import type { AccessRecord, AccessRecordRepository } from "@/modules/access-records/access-record-repository";
 import { InvalidReportEndError, InvalidReportFormatError, InvalidReportPeriodError, InvalidReportStartError } from "./errors";
+import { isReportFormat, type ReportFormat } from "./report-format";
 
 export type ReportInput = { start: string; end: string; format: string };
 export type ReportLabels = { title: string; period: string; userId: string; count: string; lastAccess: string; total: string };
-export type ReportFile = { content: string; mediaType: string; extension: "html" | "csv" };
+export type ReportFile = { content: string; mediaType: string; extension: ReportFormat };
 type UserStatistics = { userId: number; count: number; lastAccess: string };
 type Statistics = { rows: UserStatistics[]; total: number; start: string; end: string };
 
@@ -71,8 +72,13 @@ export class CsvAccessReport extends AccessReportTemplate {
   }
 }
 
-export function createAccessReport(repository: AccessRecordRepository, input: ReportInput, labels: ReportLabels): Promise<ReportFile> {
-  if (input.format === "html") return new HtmlAccessReport(repository).generate(input, labels);
-  if (input.format === "csv") return new CsvAccessReport(repository).generate(input, labels);
-  return Promise.reject(new InvalidReportFormatError());
+/** A new format is a new entry here and in `REPORT_FORMATS`; the compiler rejects one without the other. */
+const REPORT_BY_FORMAT: Record<ReportFormat, new (repository: AccessRecordRepository) => AccessReportTemplate> = {
+  html: HtmlAccessReport,
+  csv: CsvAccessReport,
+};
+
+export async function createAccessReport(repository: AccessRecordRepository, input: ReportInput, labels: ReportLabels): Promise<ReportFile> {
+  if (!isReportFormat(input.format)) throw new InvalidReportFormatError();
+  return new REPORT_BY_FORMAT[input.format](repository).generate(input, labels);
 }

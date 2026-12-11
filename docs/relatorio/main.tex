@@ -6,6 +6,11 @@
 \usepackage{enumitem}
 \usepackage{longtable}
 \usepackage{pdflscape}
+% A fonte T1 do relatório não tem estes caracteres nas posições Unicode usadas pelo XeLaTeX
+\usepackage{newunicodechar}
+\newunicodechar{—}{---}
+\newunicodechar{–}{--}
+\newunicodechar{º}{\textordmasculine}
 
 % ---------- Metadados da capa ----------
 \disciplina{Métodos de Projeto de Software}
@@ -15,7 +20,7 @@
 \autor{Frankley Kaiky M. Silva}{20220060460}
 \autor{Pedro Luca Vaz Matias}{20230089874}
 \professor{Raoni Kulesza}
-\date{Novembro, 2026}
+\date{Dezembro, 2026}
 % Opcionais — valores padrão definidos em ufpb-relatorio.sty:
 % \universidade{Universidade Federal da Paraíba}
 % \centro{Centro de Informática}

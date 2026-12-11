@@ -27,3 +27,7 @@ Esta decisão substitui a seleção independente por entidade do ADR-0006. Não 
 - A seleção do armazenamento e a montagem da família ficam centralizadas em infra; os contratos, regras e permissões de negócio permanecem iguais.
 - SQLite compartilha uma conexão; RAM não precisa de `DATABASE_URL`. Uma nova entidade persistida exige um método no contrato da fábrica e implementação nas duas famílias.
 - Os testes de contrato existentes verificam as implementações. Os testes da fábrica verificam seleção, conexão compartilhada, associação paciente–autor, configuração inválida e reutilização da família.
+
+## Complemento: dados compartilhados (Sprint 6)
+
+Desde o [ADR-0017](0017-estado-unico-por-processo.md), a família de repositórios não fica mais em `globalThis`. Telas e API montam cada uma a sua, sobre as mesmas coleções em RAM ou a mesma conexão.

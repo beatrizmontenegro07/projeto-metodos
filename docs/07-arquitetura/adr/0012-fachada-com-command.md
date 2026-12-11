@@ -38,3 +38,7 @@ Desde a Sprint 3, `FacadeSingletonController` é a entrada única da camada busi
 | Manter a fachada chamando os controles direto | Não atende S5.1 |
 | Fronteiras criando os comandos e chamando o Invoker | Espalharia a verificação de papel e o acesso aos controles pela camada ui, contra ADR-0007 |
 | Autorização dentro do Invoker | Exigiria que cada comando declarasse permissão e ator; a fachada já concentra essa regra |
+
+## Complemento: Proxy (Sprint 6)
+
+Desde o [ADR-0015](0015-proxy-de-autorizacao.md), a verificação de papel não acontece mais antes da criação do comando: `AuthorizedCommand` envolve o comando e verifica o papel antes de executá-lo. Um papel sem permissão continua sem executar nada.

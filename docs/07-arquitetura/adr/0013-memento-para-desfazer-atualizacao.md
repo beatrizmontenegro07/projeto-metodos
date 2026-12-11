@@ -34,3 +34,7 @@ O memento guarda apenas os dados que a edição substitui; situação, autor e i
 | Tabela de histórico no banco | Mais robusto, mas exige migração e não é pedido na Sprint 5; pode ser feito depois mantendo o Caretaker como interface |
 | Undo dentro do próprio comando (Command com `undo`) | Guardaria o estado no comando; o enunciado pede Memento como forma de guardar o estado |
 | Um único memento global | "A última alteração" de um paciente seria apagada pela edição de outro paciente feita por outra pessoa |
+
+## Complemento: histórico compartilhado (Sprint 6)
+
+O histórico passou a ser um só para telas e API, guardado em `getProcessState()` e entregue à fachada por `getInstance` ([ADR-0017](0017-estado-unico-por-processo.md)).
