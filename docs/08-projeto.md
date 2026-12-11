@@ -30,7 +30,8 @@ src/
 │   ├── access-records/          ← repositórios de acessos RAM e SQLite
 │   ├── logging/                 ← PinoAccessLogger adapta eventos de autenticação para Pino
 │   ├── facade.ts                ← getFacade(): monta a fachada com os repositórios escolhidos por STORAGE
-│   ├── repository-factory.ts     ← RepositoryFactory, seleção por STORAGE e família única por processo
+│   ├── repository-factory.ts     ← RepositoryFactory, e seleção por STORAGE
+│   ├── process-state.ts         ← dados únicos por processo: coleções em RAM e histórico de desfazer
 │   ├── in-memory-repository-factory.ts ← família de coleções RAM
 │   ├── sqlite-repository-factory.ts ← família SQLite com conexão compartilhada
 │   ├── storage-mechanism.ts     ← lê a variável STORAGE (memory ou sqlite)
@@ -833,7 +834,7 @@ classDiagram
 
 ### Os dois mecanismos de persistência
 
-Os controles dependem só das interfaces `UserRepository`, `PatientRepository` e `AccessRecordRepository`. A variável `STORAGE`, lida uma única vez por `getRepositories`, seleciona uma implementação de `RepositoryFactory`: `InMemoryRepositoryFactory` ou `SqliteRepositoryFactory`. Essa Abstract Factory cria os três produtos da mesma família. A família fica em `globalThis` para preservar as coleções durante hot reload; a fábrica SQLite recebe uma conexão compartilhada pelos três repositórios (NF-MAN-01, [ADR-0009](07-arquitetura/adr/0009-fabrica-abstrata-de-repositorios.md)):
+Os controles dependem só das interfaces `UserRepository`, `PatientRepository` e `AccessRecordRepository`. A variável `STORAGE`, lida uma única vez por `getRepositories`, seleciona uma implementação de `RepositoryFactory`: `InMemoryRepositoryFactory` ou `SqliteRepositoryFactory`. Essa Abstract Factory cria os três produtos da mesma família. As coleções em RAM e o histórico de desfazer ficam em `globalThis` (`getProcessState`), porque o Next.js executa uma cópia dos módulos para as telas e outra para a API ([ADR-0017](07-arquitetura/adr/0017-estado-unico-por-processo.md)); a fábrica SQLite recebe uma conexão compartilhada pelos três repositórios (NF-MAN-01, [ADR-0009](07-arquitetura/adr/0009-fabrica-abstrata-de-repositorios.md)):
 
 | `STORAGE` | Implementações | Comportamento |
 |---|---|---|
@@ -848,7 +849,7 @@ O diagrama final com todos os padrões, identificados por cores, e a descrição
 
 | Padrão | Sprint | Classes participantes (papel no padrão) | Problema que resolve no projeto | ADR |
 |---|---|---|---|---|
-| Singleton | S3 | `FacadeSingletonController` (singleton: construtor privado, campo estático `instance`, `getInstance`) | Os controles e os repositórios são montados uma única vez por processo, e todas as telas e rotas usam a mesma instância | [ADR-0007](07-arquitetura/adr/0007-fachada-unica.md) |
+| Singleton | S3 | `FacadeSingletonController` (singleton: construtor privado, campo estático `instance`, `getInstance`) | Os controles e os repositórios são montados uma única vez por cópia do módulo; telas e API compartilham os mesmos dados | [ADR-0007](07-arquitetura/adr/0007-fachada-unica.md), [ADR-0017](07-arquitetura/adr/0017-estado-unico-por-processo.md) |
 | Facade | S3 | `FacadeSingletonController` (fachada); `UserController`, `AuthenticationController`, `PatientController` (subsistema); páginas, Server Actions e rotas de API (clientes) | As fronteiras chamam um só objeto, com um método por caso de uso, e a verificação do papel (NF-SEG-02) fica num só lugar; `countRegisteredEntities` informa quantas entidades estão cadastradas | [ADR-0007](07-arquitetura/adr/0007-fachada-unica.md) |
 | Repository | S4 | `UserRepository`, `PatientRepository`, `AccessRecordRepository` (contratos); `InMemoryUserRepository`, `SqliteUserRepository`, `InMemoryPatientRepository`, `SqlitePatientRepository`, `InMemoryAccessRecordRepository`, `SqliteAccessRecordRepository` (implementações) | Os controles dependem dos contratos de negócio, sem conhecer o armazenamento | [ADR-0006](07-arquitetura/adr/0006-repositorio-de-usuarios.md), [ADR-0009](07-arquitetura/adr/0009-fabrica-abstrata-de-repositorios.md) |
 | Abstract Factory | S4 | `RepositoryFactory` (fábrica abstrata); `InMemoryRepositoryFactory`, `SqliteRepositoryFactory` (fábricas concretas); `UserRepository`, `PatientRepository`, `AccessRecordRepository` (produtos abstratos) | Cria uma família de repositórios compatíveis, selecionada uma vez por `STORAGE` | [ADR-0009](07-arquitetura/adr/0009-fabrica-abstrata-de-repositorios.md) |

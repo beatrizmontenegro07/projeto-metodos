@@ -58,12 +58,12 @@ Cada recorte amplia uma parte do diagrama e mostra os membros que importam para 
 
 ### 3.1 Singleton
 
-**Objetivo no projeto:** garantir que os controles e os repositórios sejam montados uma única vez por processo. Todas as telas e rotas usam a mesma instância da fachada, que também guarda o histórico usado para desfazer alterações.
+**Objetivo no projeto:** garantir que os controles e os repositórios sejam montados uma única vez e reutilizados em todas as requisições. O Next.js executa uma cópia dos módulos para as telas e outra para a API, cada uma com sua instância; as duas trabalham sobre os mesmos dados e o mesmo histórico de desfazer.
 
 **Classes:**
 - `FacadeSingletonController`: instância única, com construtor privado, campo estático `instance` e método `getInstance`.
 
-**Decisão:** [ADR-0007](07-arquitetura/adr/0007-fachada-unica.md)
+**Decisão:** [ADR-0007](07-arquitetura/adr/0007-fachada-unica.md) e [ADR-0017](07-arquitetura/adr/0017-estado-unico-por-processo.md)
 
 ### 3.2 Facade
 
