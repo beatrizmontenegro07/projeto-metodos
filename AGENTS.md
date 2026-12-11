@@ -128,8 +128,8 @@ OPENSPEC_TELEMETRY=0 npx @fission-ai/openspec@1 validate --all   # same check as
 Render diagrams before declaring documentation done:
 
 ```bash
-docker run --rm --user 0 -v "$PWD/docs/relatorio/codigos":/data plantuml/plantuml:latest \
--tpng /data/classes-de-analise.puml -o ../images
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/docs/relatorio":/data plantuml/plantuml:latest \
+-tpng -o ../images /data/codigos/classes-de-analise.puml
 ```
 
 ## Git and pull requests

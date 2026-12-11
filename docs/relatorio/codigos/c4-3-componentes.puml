@@ -1,0 +1,66 @@
+@startuml c4-3-componentes
+!include <C4/C4_Component>
+LAYOUT_TOP_DOWN()
+HIDE_STEREOTYPE()
+UpdateLegendTitle("Legenda")
+UpdateElementStyle("person", $legendText="pessoa")
+UpdateElementStyle("container", $legendText="contêiner")
+UpdateElementStyle("component", $legendText="componente")
+UpdateBoundaryStyle($legendText="camada")
+UpdateContainerBoundaryStyle($legendText="limite do contêiner")
+
+title C4 nível 3: componentes do aplicativo web
+
+Person(usuario, "Usuário", "No navegador")
+
+Container_Boundary(app, "Aplicativo web") {
+  Boundary(ui, "ui", "camada") {
+    Component(interceptador, "Interceptador de requisições", "src/proxy.ts", "Escolhe o idioma e exige sessão")
+    Component(telas, "Telas e Server Actions", "src/app/[locale]", "Início, pacientes, usuários, relatórios, login")
+    Component(api, "Rotas de API", "src/app/api", "Respostas JSON e download de relatórios")
+  }
+  Boundary(business, "business", "camada") {
+    Component(fachada, "Fachada e comandos", "src/modules/facade", "Entrada única. Facade, Singleton, Command e Proxy")
+    Component(autenticacao, "Autenticação", "src/modules/auth", "Login, papéis e reações ao login. Observer")
+    Component(usuarios, "Usuários", "src/modules/users", "Cadastro e regras de login e senha")
+    Component(pacientes, "Pacientes", "src/modules/patients", "Cadastro, busca e desfazer. Memento e Strategy")
+    Component(relatorios, "Relatórios de acesso", "src/modules/access-reports", "HTML e CSV. Template Method")
+    Component(portas, "Contratos de persistência e log", "interfaces em src/modules", "UserRepository, PatientRepository, AccessRecordRepository e AccessLogger")
+  }
+  Boundary(infra, "infra", "camada") {
+    Component(montagem, "Montagem da fachada", "src/infra/facade.ts", "getFacade()")
+    Component(sessao, "Sessão", "src/infra/auth", "Cookie assinado")
+    Component(fabricas, "Fábricas de repositórios", "src/infra", "Escolhe a família por STORAGE. Abstract Factory")
+    Component(repositorios, "Repositórios", "src/infra, src/db", "RAM e SQLite. Repository")
+    Component(log, "Log de acessos", "src/infra/logging", "Pino. Adapter")
+  }
+}
+ContainerDb(banco, "Banco de dados", "SQLite ou Turso", "Usado com STORAGE=sqlite")
+
+Rel(usuario, interceptador, "Abre páginas", "HTTPS")
+Rel(usuario, api, "Chama", "HTTPS, JSON")
+Rel(interceptador, telas, "Encaminha")
+Rel(telas, montagem, "Obtém a fachada")
+Rel(api, montagem, "Obtém a fachada")
+Rel(telas, sessao, "Lê, abre e encerra")
+Rel(api, sessao, "Lê, abre e encerra")
+Rel(interceptador, sessao, "Valida o cookie")
+Rel(sessao, montagem, "Busca o usuário")
+Rel(montagem, fachada, "Cria uma vez")
+Rel(montagem, fabricas, "Pede os repositórios")
+Rel(montagem, log, "Cria")
+Rel(fabricas, repositorios, "Cria a família")
+Rel(fachada, autenticacao, "Executa")
+Rel(fachada, usuarios, "Executa")
+Rel(fachada, pacientes, "Executa")
+Rel(fachada, relatorios, "Executa")
+Rel(autenticacao, portas, "Usa")
+Rel(usuarios, portas, "Usa")
+Rel(pacientes, portas, "Usa")
+Rel(relatorios, portas, "Usa")
+Rel_U(repositorios, portas, "Implementa")
+Rel_U(log, portas, "Implementa")
+Rel(repositorios, banco, "Lê e grava", "Drizzle ORM, libSQL")
+
+SHOW_LEGEND($hideStereotype="true", $details=None())
+@enduml

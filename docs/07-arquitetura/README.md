@@ -6,72 +6,25 @@
 
 ## 9.1 Contexto (C4 nível 1)
 
-```mermaid
-flowchart TB
-    admin["Administrador<br/>[pessoa]"]
-    recepcao["Recepcionista<br/>[pessoa]"]
-    medico["Médico<br/>[pessoa]"]
-    paciente["Paciente<br/>[pessoa]"]
-    sistema["CliniCore<br/>[sistema]<br/>CRM de clínicas ambulatoriais"]
-    fhir["Sistemas externos de saúde<br/>[sistema externo]<br/>prontuários, operadoras"]
-    mensagens["Serviço de mensagens<br/>[sistema externo]<br/>e-mail, WhatsApp"]
+![Contexto do CliniCore: quatro tipos de usuário, o sistema e as integrações planejadas](../relatorio/images/c4-1-contexto.png)
 
-    admin -->|gerencia usuários, extrai relatórios| sistema
-    recepcao -->|cadastra pacientes, agenda consultas| sistema
-    medico -->|consulta agenda, registra atendimentos| sistema
-    paciente -->|confirma consultas| sistema
-    sistema <-.->|recursos HL7 FHIR R4 — planejado| fhir
-    sistema -.->|lembretes — planejado| mensagens
-```
+As integrações com sistemas FHIR e com o serviço de mensagens são planejadas e ainda não existem no código.
 
-## 9.2 Arquitetura lógica — contêineres e camadas (C4 nível 2)
+## 9.2 Arquitetura lógica
 
-O CliniCore é um único aplicativo **Next.js** (App Router) em **TypeScript**, que entrega a interface e o servidor no mesmo deploy, e persiste os dados em **SQLite** pelo **Drizzle ORM** ([ADR-0004](adr/0004-nextjs-typescript-sqlite.md)). É um monolito modular ([ADR-0001](adr/0001-monolito-modular.md)): dentro do aplicativo, as camadas da disciplina correspondem a pastas, e as dependências apontam sempre para dentro: **ui** → **business** → **infra**.
+O CliniCore é um único aplicativo **Next.js** (App Router) em **TypeScript**, que entrega a interface e o servidor no mesmo deploy, e persiste os dados em **SQLite** pelo **Drizzle ORM** ([ADR-0004](adr/0004-nextjs-typescript-sqlite.md)).
 
-```mermaid
-flowchart TB
-    navegador["Navegador<br/>[pessoa usando o sistema]"]
+### Contêineres (C4 nível 2)
 
-    subgraph app["Aplicativo CliniCore — Next.js + TypeScript [contêiner]"]
-        direction TB
-        proxy["proxy.ts<br/>escolhe o idioma (cookie NEXT_LOCALE,<br/>navegador, pt-BR), manda para /login<br/>quem não tem sessão e reescreve a URL"]
-        subgraph ui["ui"]
-            paginas["Páginas e Server Actions<br/>app/[locale]/ + shadcn/ui<br/>textos em messages/ (next-intl)"]
-            api["Rotas de API<br/>app/api/users · patients · auth"]
-        end
-        subgraph business["business"]
-            fachada["FacadeSingletonController<br/>modules/facade — entrada única,<br/>verifica o papel (ADR-0007)"]
-            modulos["Módulos por capacidade<br/>modules/users · patients · auth<br/>(controles, regras, erros, interfaces<br/>UserRepository e PatientRepository)"]
-            fhirFacade["FHIR Facade<br/>Patient ↔ FHIR R4 — planejado"]
-        end
-        subgraph infra["infra"]
-            montagem["infra/facade.ts<br/>getFacade() com os repositórios<br/>escolhidos por STORAGE"]
-            sessao["infra/auth<br/>sessão em cookie assinado (ADR-0008)"]
-            repositorios["infra/users · infra/patients<br/>coleções em RAM · SQLite · fábricas"]
-            db["db/<br/>esquema Drizzle, conexão libSQL,<br/>migrações em drizzle/"]
-        end
+![Contêineres: o aplicativo web e o banco de dados](../relatorio/images/c4-2-conteineres.png)
 
-        proxy --> paginas
-        paginas --> montagem
-        api --> montagem
-        paginas --> sessao
-        api --> sessao
-        montagem --> fachada
-        fachada --> modulos
-        api -.-> fhirFacade
-        fhirFacade -.-> modulos
-        repositorios -.->|implementa as interfaces| modulos
-        repositorios --> db
-    end
+### Componentes (C4 nível 3)
 
-    banco[("SQLite [contêiner]<br/>arquivo local · Turso")]
-    externos["Sistemas externos de saúde"]
+O aplicativo é um monolito modular ([ADR-0001](adr/0001-monolito-modular.md)): as camadas da disciplina correspondem a pastas, e as dependências apontam para a camada de negócio: **ui** → **business** ← **infra**.
 
-    navegador -->|HTTPS| proxy
-    navegador -->|HTTPS/JSON| api
-    db -->|libSQL| banco
-    externos -.->|HTTPS + JSON FHIR| api
-```
+![Componentes do aplicativo web, separados nas camadas ui, business e infra](../relatorio/images/c4-3-componentes.png)
+
+As fontes destes diagramas são os arquivos `c4-*.puml` em [`docs/relatorio/codigos/`](../relatorio/codigos/).
 
 | Camada | Pasta | Responsabilidade | Não pode depender de |
 |---|---|---|---|

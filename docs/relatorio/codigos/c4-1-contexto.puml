@@ -1,0 +1,31 @@
+@startuml c4-1-contexto
+!include <C4/C4_Context>
+LAYOUT_TOP_DOWN()
+HIDE_STEREOTYPE()
+UpdateLegendTitle("Legenda")
+UpdateElementStyle("person", $legendText="pessoa")
+UpdateElementStyle("system", $legendText="sistema")
+UpdateElementStyle("external_system", $legendText="sistema externo")
+AddRelTag("planejado", $lineStyle=DashedLine(), $legendText="planejado, ainda não implementado")
+
+title C4 nível 1: contexto do CliniCore
+
+Person(admin, "Administrador", "Gerencia usuários e pacientes e gera relatórios de acesso")
+Person(recepcao, "Recepcionista", "Gerencia o cadastro dos pacientes")
+Person(medico, "Médico", "Acessa a página inicial")
+Person(paciente, "Paciente", "Acessa a página inicial")
+
+System(clinicore, "CliniCore", "CRM de clínicas ambulatoriais")
+
+System_Ext(fhir, "Sistemas externos de saúde", "Prontuários e operadoras")
+System_Ext(mensagens, "Serviço de mensagens", "E-mail e WhatsApp")
+
+Rel(admin, clinicore, "Usa", "HTTPS")
+Rel(recepcao, clinicore, "Usa", "HTTPS")
+Rel(medico, clinicore, "Usa", "HTTPS")
+Rel(paciente, clinicore, "Usa", "HTTPS")
+Rel(clinicore, fhir, "Troca recursos", "HL7 FHIR R4", $tags="planejado")
+Rel(clinicore, mensagens, "Envia lembretes", $tags="planejado")
+
+SHOW_LEGEND($hideStereotype="true", $details=None())
+@enduml
