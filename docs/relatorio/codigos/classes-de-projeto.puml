@@ -1,221 +1,212 @@
 @startuml classes-de-projeto
-skinparam classAttributeIconSize 0
-skinparam shadowing false
+!include padroes.iuml
+title C4 nível 4: classes do aplicativo web, coloridas por padrão de projeto
 top to bottom direction
-class "Telas / Server Actions / API" as UI <<boundary>>
-class AccessReportsPage <<boundary>>
-class AccessReportsHandler <<boundary>>
-AccessReportsPage ..> AccessReportsHandler : solicita download
-package business {
-class FacadeSingletonController <<Facade, Singleton, Client>> {
-  -{static} instance: Promise<FacadeSingletonController>
-  -invoker: CommandInvoker
-  -patientUpdates: PatientUpdateHistory
-  -FacadeSingletonController(repositories, logger)
-  +{static} getInstance(loadRepositories, logger)
-  +generateAccessReport(actor, input, labels)
-  +signIn(credentials)
-  +createFirstAdministrator(newUser)
-  +addUser(actor, newUser)
-  +listUsers(actor)
-  +addPatient(actor, input)
-  +updatePatient(actor, id, input)
-  +undoPatientUpdate(actor, id)
-  +canUndoPatientUpdate(actor, id)
-  +getPatient(actor, id)
-  +searchPatients(actor, search)
-  +deactivatePatient(actor, id)
-  +reactivatePatient(actor, id)
-  +countRegisteredEntities(actor): RegisteredEntityCounts
-  -authorize(actor, permission)
+
+package "ui [camada]" as ui {
+  class "Telas, Server Actions e rotas de API" as UI
 }
-abstract class AccessReportTemplate <<Template Method>> {
-  +generate(input, labels)
-  -aggregate(records)
-  #{abstract} render(statistics, labels)
+
+package "business [camada]" as business {
+  package "Fachada e comandos [componente]" as c_facade {
+    class FacadeSingletonController $cor("Facade")|F8BBD0 {
+      $papel("Facade", "fachada")
+      $papel("Singleton", "instância única")
+      $papel("Command", "cliente")
+    }
+    class CommandInvoker $cor("Command") {
+      $papel("Command", "invoker")
+      $papel("Proxy", "cliente")
+    }
+    interface "Command<Result>" as Command $cor("Command") {
+      $papel("Command", "comando")
+      $papel("Proxy", "sujeito")
+    }
+    class "AuthorizedCommand<Result>" as AuthorizedCommand $cor("Proxy") {
+      $papel("Proxy", "proxy de proteção")
+      $papel("Command", "comando concreto")
+    }
+    class "Comandos de pacientes" as PatientCommands $cor("Command") {
+      $papel("Command", "comandos concretos")
+      $papel("Proxy", "sujeitos reais")
+      --
+      AddPatientCommand
+      UpdatePatientCommand
+      UndoPatientUpdateCommand
+      CanUndoPatientUpdateCommand
+      DeactivatePatientCommand
+      ReactivatePatientCommand
+      GetPatientCommand
+      SearchPatientsCommand
+    }
+    class "Comandos de usuários e relatórios" as UserCommands $cor("Command") {
+      $papel("Command", "comandos concretos")
+      $papel("Proxy", "sujeitos reais *")
+      --
+      AddUserCommand *
+      ListUsersCommand *
+      GenerateAccessReportCommand *
+      SignInCommand
+      FindUserCommand
+      HasUsersCommand
+      CreateFirstAdministratorCommand
+      CountRegisteredEntitiesCommand
+      ..
+      * executados pelo proxy
+    }
+  }
+  package "Pacientes [componente]" as c_patients {
+    class PatientController $cor("Memento") {
+      $papel("Memento", "originator")
+      $papel("Strategy", "contexto")
+      $papel("Command", "receptor")
+      $papel("Facade", "subsistema")
+    }
+    class PatientMemento $cor("Memento") {
+      $papel("Memento", "memento")
+    }
+    class PatientUpdateHistory $cor("Memento") {
+      $papel("Memento", "caretaker")
+    }
+    interface PatientSearchStrategy $cor("Strategy") {
+      $papel("Strategy", "estratégia")
+    }
+    class "AllPatientsSearch\nCpfPatientSearch\nNamePatientSearch" as Searches $cor("Strategy") {
+      $papel("Strategy", "estratégias concretas")
+    }
+    interface PatientRepository $cor("Repository") {
+      $papel("Repository", "contrato")
+      $papel("Abstract Factory", "produto abstrato")
+    }
+    class Patient
+  }
+  package "Usuários [componente]" as c_users {
+    class UserController $cor("Facade") {
+      $papel("Facade", "subsistema")
+      $papel("Command", "receptor")
+    }
+    interface UserRepository $cor("Repository") {
+      $papel("Repository", "contrato")
+      $papel("Abstract Factory", "produto abstrato")
+    }
+    class User
+  }
+  package "Autenticação [componente]" as c_auth {
+    class AuthenticationController $cor("Observer") {
+      $papel("Observer", "sujeito")
+      $papel("Command", "receptor")
+      $papel("Facade", "subsistema")
+    }
+    interface SignInObserver $cor("Observer") {
+      $papel("Observer", "observador")
+    }
+    class AccessRecordObserver $cor("Observer") {
+      $papel("Observer", "observador concreto")
+    }
+    class AccessLogObserver $cor("Observer") {
+      $papel("Observer", "observador concreto")
+      $papel("Adapter", "cliente")
+    }
+    interface AccessLogger $cor("Adapter") {
+      $papel("Adapter", "target")
+    }
+  }
+  package "Relatórios de acesso [componente]" as c_reports {
+    abstract class AccessReportTemplate $cor("Template Method") {
+      $papel("Template Method", "classe abstrata")
+      $papel("Command", "receptor")
+    }
+    class "HtmlAccessReport\nCsvAccessReport" as Reports $cor("Template Method") {
+      $papel("Template Method", "classes concretas")
+    }
+    interface AccessRecordRepository $cor("Repository") {
+      $papel("Repository", "contrato")
+      $papel("Abstract Factory", "produto abstrato")
+    }
+    class AccessRecord
+  }
 }
-class HtmlAccessReport
-class CsvAccessReport
-AccessReportTemplate <|-- HtmlAccessReport
-AccessReportTemplate <|-- CsvAccessReport
-AccessReportTemplate --> AccessRecordRepository
-FacadeSingletonController ..> AccessReportTemplate : autoriza e gera (por comando)
-class RegisteredEntityCounts {
-  users?: number
-  patients?: number
-}
-class UserController {
-  +add(newUser)
-  +addFirstAdministrator(newUser)
-  +hasUsers()
-  +list()
-  +findById(id)
-  +count()
-}
-class AuthenticationController {
-  +signIn(credentials)
-}
-class PatientController {
-  +add(input, createdBy)
-  +update(id, input)
-  +get(id)
-  +search(search)
-  +deactivate(id)
-  +reactivate(id)
-  +count()
-  +createMemento(id): PatientMemento
-  +restore(memento): Patient
-}
-package commands <<Command>> {
-interface "Command<Result>" as Command <<Command>> {
-  +execute(): Promise<Result>
-}
-class CommandInvoker <<Invoker>> {
-  +execute(command: Command): Promise<Result>
-}
-class UpdatePatientCommand <<ConcreteCommand>> {
-  -id: number
-  -input: PatientInput
-  +execute(): Promise<Patient>
-}
-class UndoPatientUpdateCommand <<ConcreteCommand>> {
-  -id: number
-  +execute(): Promise<Patient>
-}
-class CanUndoPatientUpdateCommand <<ConcreteCommand>>
-class "AddPatientCommand\nGetPatientCommand\nSearchPatientsCommand\nDeactivatePatientCommand\nReactivatePatientCommand" as PatientCommands <<ConcreteCommand>>
-class "SignInCommand\nFindUserCommand\nHasUsersCommand\nCreateFirstAdministratorCommand\nAddUserCommand\nListUsersCommand" as UserCommands <<ConcreteCommand>>
-class "GenerateAccessReportCommand\nCountRegisteredEntitiesCommand" as ReportCommands <<ConcreteCommand>>
-}
-class PatientMemento <<Memento>> {
-  +patientId: number
-  -state: Readonly<PatientData>
-  +getState(): Readonly<PatientData>
-}
-class PatientUpdateHistory <<Caretaker>> {
-  -stacks: Map<number, PatientMemento[]>
-  +push(memento)
-  +peek(patientId)
-  +pop(patientId)
-  +has(patientId)
-}
-Command <|.. UpdatePatientCommand
-Command <|.. UndoPatientUpdateCommand
-Command <|.. CanUndoPatientUpdateCommand
-Command <|.. PatientCommands
-Command <|.. UserCommands
-Command <|.. ReportCommands
-CommandInvoker ..> Command : execute
-FacadeSingletonController *-- CommandInvoker
-FacadeSingletonController ..> Command : cria e entrega ao Invoker
-FacadeSingletonController *-- PatientUpdateHistory
-UpdatePatientCommand --> PatientController : Receiver e Originator
-UndoPatientUpdateCommand --> PatientController : restore
-PatientCommands --> PatientController : Receiver
-UserCommands --> UserController : Receiver
-UserCommands --> AuthenticationController : Receiver
-ReportCommands --> AccessReportTemplate : Receiver
-UpdatePatientCommand --> PatientUpdateHistory : push
-UndoPatientUpdateCommand --> PatientUpdateHistory : peek e pop
-CanUndoPatientUpdateCommand --> PatientUpdateHistory : has
-PatientController ..> PatientMemento : cria e restaura
-PatientUpdateHistory o-- "*" PatientMemento
-interface AccessRecordRepository <<Repository>> {
-  +add(record): Promise<void>
-  +list(): Promise<AccessRecord[]>
-}
-class AccessRecord <<entity>> {
-  id: number
-  userId: number
-  occurredAt: string
-}
-AuthenticationController --> AccessRecordRepository : grava antes do log
-AccessRecordRepository ..> AccessRecord
-AccessRecord "*" --> "1" User
-interface AccessLogger <<Target>> {
-  +recordSignIn(userId)
-}
-interface UserRepository <<Repository>>
-interface PatientRepository <<Repository>>
-class User <<entity>>
-class Patient <<entity>>
-UserRepository ..> User : retorna
-PatientRepository ..> Patient : retorna
-Patient "*" --> "1" User : cadastrado por
-}
-package infra {
+
+package "infra [camada]" as infra {
   class "infra/facade.ts" as Assembly {
     +getFacade()
   }
-  interface RepositoryFactory <<Abstract Factory>> {
-    +createUserRepository(): UserRepository
-    +createPatientRepository(): PatientRepository
-    +createAccessRecordRepository(): AccessRecordRepository
+  class "infra/repository-factory.ts" as Selection $cor("Abstract Factory") {
+    $papel("Abstract Factory", "cliente")
+    +getRepositories()
   }
-  class InMemoryRepositoryFactory <<Concrete Factory>>
-  class SqliteRepositoryFactory <<Concrete Factory>> {
-    -database: Database
+  interface RepositoryFactory $cor("Abstract Factory") {
+    $papel("Abstract Factory", "fábrica abstrata")
   }
-  class "repository-factory.ts" as Selection {
-    +createRepositoryFactory(mechanism): Promise<RepositoryFactory>
-    +getRepositories(): Promise<Repositories>
+  class "InMemoryRepositoryFactory\nSqliteRepositoryFactory" as Factories $cor("Abstract Factory") {
+    $papel("Abstract Factory", "fábricas concretas")
   }
-  class InMemoryUserRepository
-  class SqliteUserRepository
-  class InMemoryPatientRepository
-  class SqlitePatientRepository
-  class InMemoryAccessRecordRepository
-  class SqliteAccessRecordRepository
-  class Database
-  class PinoAccessLogger <<Adapter>> {
-    -logger: Logger
-    +recordSignIn(userId)
+  class "InMemoryPatientRepository\nSqlitePatientRepository" as PatientRepositories $cor("Repository") {
+    $papel("Repository", "implementações")
+    $papel("Abstract Factory", "produtos concretos")
   }
-}
-package pino {
-  class Logger <<Adaptee>> {
-    +info(object)
+  class "InMemoryUserRepository\nSqliteUserRepository" as UserRepositories $cor("Repository") {
+    $papel("Repository", "implementações")
+    $papel("Abstract Factory", "produtos concretos")
+  }
+  class "InMemoryAccessRecordRepository\nSqliteAccessRecordRepository" as AccessRepositories $cor("Repository") {
+    $papel("Repository", "implementações")
+    $papel("Abstract Factory", "produtos concretos")
+  }
+  class PinoAccessLogger $cor("Adapter") {
+    $papel("Adapter", "adapter")
   }
 }
-Assembly ..> PinoAccessLogger : injeta pela fachada
-AuthenticationController --> AccessLogger
-AccessLogger <|.. PinoAccessLogger
-PinoAccessLogger --> Logger : adapta para info
-AccessRecordRepository <|.. InMemoryAccessRecordRepository
-AccessRecordRepository <|.. SqliteAccessRecordRepository
-InMemoryRepositoryFactory ..> InMemoryAccessRecordRepository : cria
-SqliteRepositoryFactory ..> SqliteAccessRecordRepository : cria
-SqliteAccessRecordRepository --> Database
-Assembly ..> Selection : getRepositories
-Selection ..> RepositoryFactory : monta a família
-Selection ..> InMemoryRepositoryFactory : STORAGE=memory
-Selection ..> SqliteRepositoryFactory : STORAGE=sqlite
-RepositoryFactory <|.. InMemoryRepositoryFactory
-RepositoryFactory <|.. SqliteRepositoryFactory
-InMemoryRepositoryFactory ..> InMemoryUserRepository : cria
-InMemoryRepositoryFactory ..> InMemoryPatientRepository : cria
-SqliteRepositoryFactory ..> SqliteUserRepository : cria
-SqliteRepositoryFactory ..> SqlitePatientRepository : cria
-SqliteRepositoryFactory --> Database : compartilha
-SqliteUserRepository --> Database
-SqlitePatientRepository --> Database
-UserRepository <|.. InMemoryUserRepository
-UserRepository <|.. SqliteUserRepository
-PatientRepository <|.. InMemoryPatientRepository
-PatientRepository <|.. SqlitePatientRepository
-UI ..> Assembly
+package "Pino [biblioteca externa]" as pino {
+  class Logger $cor("Adapter") {
+    $papel("Adapter", "adaptee")
+  }
+}
+
+UI ..> Assembly : obtém a fachada
 Assembly ..> FacadeSingletonController : getInstance
-FacadeSingletonController *-- UserController
-FacadeSingletonController *-- AuthenticationController
-FacadeSingletonController *-- PatientController
-FacadeSingletonController ..> RegisteredEntityCounts
-UserController --> UserRepository
-AuthenticationController --> UserRepository
+Assembly ..> Selection
+Assembly ..> PinoAccessLogger : cria
+FacadeSingletonController *-- CommandInvoker
+FacadeSingletonController ..> AuthorizedCommand : cria
+FacadeSingletonController *-- PatientUpdateHistory
+CommandInvoker ..> Command : executa
+AuthorizedCommand ..|> Command
+AuthorizedCommand o-- Command : protege
+Command <|.. PatientCommands
+Command <|.. UserCommands
+PatientCommands --> PatientController
+PatientCommands --> PatientUpdateHistory
+UserCommands --> UserController
+UserCommands --> PatientController
+UserCommands --> AuthenticationController
+UserCommands --> AccessReportTemplate
+PatientUpdateHistory o-- PatientMemento
+PatientController ..> PatientMemento : cria e restaura
+PatientController ..> PatientSearchStrategy : busca com
+PatientSearchStrategy <|.. Searches
 PatientController --> PatientRepository
-note bottom of FacadeSingletonController
-Visão dos métodos principais da fachada.
-Papéis são verificados nas operações protegidas.
-Cada método cria um ConcreteCommand e o executa pelo CommandInvoker.
-end note
-AccessReportsHandler ..> business.FacadeSingletonController : generateAccessReport
+PatientRepository ..> Patient
+UserController --> UserRepository
+UserRepository ..> User
+AuthenticationController --> UserRepository
+AuthenticationController o-- SignInObserver : notifica
+SignInObserver <|.. AccessRecordObserver
+SignInObserver <|.. AccessLogObserver
+AccessRecordObserver --> AccessRecordRepository
+AccessLogObserver --> AccessLogger
+AccessReportTemplate <|-- Reports
+AccessReportTemplate --> AccessRecordRepository
+AccessRecordRepository ..> AccessRecord
+Selection ..> RepositoryFactory
+RepositoryFactory <|.. Factories
+Factories ..> PatientRepositories : cria
+Factories ..> UserRepositories : cria
+Factories ..> AccessRepositories : cria
+PatientRepository <|.. PatientRepositories
+UserRepository <|.. UserRepositories
+AccessRecordRepository <|.. AccessRepositories
+AccessLogger <|.. PinoAccessLogger
+PinoAccessLogger --> Logger : adapta
+$legenda()
 @enduml
