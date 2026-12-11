@@ -1,11 +1,9 @@
 import { PatientNotFoundError } from "./errors";
 import type { Patient, PatientInput, PatientSearch } from "./patient";
 import { PatientMemento, toPatientData } from "./patient-memento";
-import type { PatientCriteria, PatientRepository } from "./patient-repository";
-import { normalizePatientInput, onlyDigits, toSearchKey } from "./rules";
-
-// A search made only of digits and CPF punctuation looks for a CPF; anything else, for a name.
-const CPF_SEARCH = /^[\d.\-\s]*\d[\d.\-\s]*$/;
+import type { PatientRepository } from "./patient-repository";
+import { selectPatientSearch } from "./patient-search-strategy";
+import { normalizePatientInput } from "./rules";
 
 export class PatientController {
   /** `now` is injectable so the "birth date in the future" rule can be tested on a fixed day. */
@@ -36,8 +34,10 @@ export class PatientController {
     return patient;
   }
 
-  search(search: PatientSearch): Promise<Patient[]> {
-    return this.repository.list(toCriteria(search));
+  /** Context of the Strategy pattern (ADR-0016): the text decides how the patients are searched. */
+  search({ text, status }: PatientSearch): Promise<Patient[]> {
+    const trimmed = text.trim();
+    return this.repository.list({ status, ...selectPatientSearch(trimmed).toFilter(trimmed) });
   }
 
   count(): Promise<number> {
@@ -56,11 +56,4 @@ export class PatientController {
   restore(memento: PatientMemento): Promise<Patient> {
     return this.repository.update(memento.patientId, { ...memento.getState() });
   }
-}
-
-function toCriteria({ text, status }: PatientSearch): PatientCriteria {
-  const trimmed = text.trim();
-  if (trimmed.length === 0) return { status };
-  if (CPF_SEARCH.test(trimmed)) return { status, cpfContains: onlyDigits(trimmed) };
-  return { status, nameContains: toSearchKey(trimmed) };
 }
