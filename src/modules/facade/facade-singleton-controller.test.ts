@@ -80,6 +80,14 @@ describe("operations through the facade", () => {
     expect(await repositories.accesses.list()).toEqual([{ id: 1, userId: receptionist.id, occurredAt: expect.any(String) }]);
   });
 
+  it("refuses the sign-in without logging it when the access cannot be stored (RF17)", async () => {
+    const failure = new Error("Storage unavailable");
+    vi.spyOn(repositories.accesses, "add").mockRejectedValueOnce(failure);
+
+    await expect(facade.signIn({ identifier: "ana", password: "Secret@123" })).rejects.toBe(failure);
+    expect(recordSignIn).not.toHaveBeenCalled();
+  });
+
   it("allows only administrators to generate reports without reading records for denied roles", async () => {
     const list = vi.spyOn(repositories.accesses, "list");
     const input = { start: "2026-11-01", end: "2026-11-02", format: "html" };
