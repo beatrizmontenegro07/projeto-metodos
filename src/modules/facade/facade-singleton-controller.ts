@@ -3,6 +3,7 @@ import type { AccessLogger } from "@/modules/auth/access-logger";
 import { AuthenticationController, type SignInCredentials } from "@/modules/auth/authentication-controller";
 import { AccessDeniedError } from "@/modules/auth/errors";
 import { hasPermission, type Permission } from "@/modules/auth/permissions";
+import { AccessLogObserver, AccessRecordObserver } from "@/modules/auth/sign-in-observer";
 import type { Patient, PatientInput, PatientSearch } from "@/modules/patients/patient";
 import { PatientController } from "@/modules/patients/patient-controller";
 import { PatientUpdateHistory } from "@/modules/patients/patient-memento";
@@ -55,7 +56,10 @@ export class FacadeSingletonController {
 
   private constructor(repositories: Repositories, logger: AccessLogger) {
     this.users = new UserController(repositories.users);
-    this.authentication = new AuthenticationController(repositories.users, logger, repositories.accesses);
+    this.authentication = new AuthenticationController(repositories.users);
+    // The order matters (RF17): the access is stored first, and only a stored access is logged.
+    this.authentication.subscribe(new AccessRecordObserver(repositories.accesses));
+    this.authentication.subscribe(new AccessLogObserver(logger));
     this.patients = new PatientController(repositories.patients);
     this.accessRecords = repositories.accesses;
   }

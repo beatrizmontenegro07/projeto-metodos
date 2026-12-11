@@ -1,11 +1,10 @@
-import type { AccessRecordRepository } from "@/modules/access-records/access-record-repository";
 import { hashPassword, verifyPassword } from "@/modules/users/password";
 import { normalizeEmail } from "@/modules/users/rules";
 import type { User } from "@/modules/users/user";
 import type { UserRepository } from "@/modules/users/user-repository";
 
-import type { AccessLogger } from "./access-logger";
 import { IncorrectCredentialsError, InvalidSignInIdentifierError, InvalidSignInPasswordError } from "./errors";
+import type { SignInEvent, SignInObserver } from "./sign-in-observer";
 
 export type SignInCredentials = {
   /** The login or the e-mail. */
@@ -17,13 +16,18 @@ export type SignInCredentials = {
 // refuse as a wrong password and the response time does not reveal which users exist.
 let unknownUserHash: Promise<string> | undefined;
 
+/** Subject of the Observer pattern (ADR-0014): knows that a sign-in matters, not who reacts to it. */
 export class AuthenticationController {
+  private readonly observers: SignInObserver[] = [];
+
   constructor(
     private readonly repository: UserRepository,
-    private readonly logger: AccessLogger,
-    private readonly accesses: AccessRecordRepository,
     private readonly now: () => Date = () => new Date(),
   ) {}
+
+  subscribe(observer: SignInObserver): void {
+    this.observers.push(observer);
+  }
 
   async signIn({ identifier, password }: SignInCredentials): Promise<User> {
     const trimmedIdentifier = identifier.trim();
@@ -37,12 +41,12 @@ export class AuthenticationController {
     unknownUserHash ??= hashPassword("unknown user");
     const passwordMatches = await verifyPassword(password, credentials?.passwordHash ?? (await unknownUserHash));
     if (!credentials || !passwordMatches) throw new IncorrectCredentialsError();
-    await this.accesses.add({ userId: credentials.user.id, occurredAt: this.now().toISOString() });
-    try {
-      this.logger.recordSignIn(credentials.user.id);
-    } catch {
-      // Operational logging is best effort: a log failure must not deny valid credentials.
-    }
+    await this.notify({ userId: credentials.user.id, occurredAt: this.now().toISOString() });
     return credentials.user;
+  }
+
+  // One at a time: RF17 requires the access to be stored before it is logged.
+  private async notify(event: SignInEvent): Promise<void> {
+    for (const observer of this.observers) await observer.onSignIn(event);
   }
 }
