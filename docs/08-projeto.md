@@ -844,7 +844,7 @@ As implementações de cada entidade passam pelos mesmos testes de contrato (`us
 
 ## 3. Padrões de projeto utilizados
 
-Preencha uma linha por padrão aplicado. Cada padrão relevante também tem um ADR.
+O diagrama final com todos os padrões, identificados por cores, e a descrição de cada um estão em [Diagrama de classes final (C4) e padrões](09-padroes-c4.md). Esta tabela é o resumo; cada padrão também tem um ADR.
 
 | Padrão | Sprint | Classes participantes (papel no padrão) | Problema que resolve no projeto | ADR |
 |---|---|---|---|---|

@@ -21,6 +21,7 @@ Este repositório especifica e implementa o **CliniCore**, um CRM (*Customer/Cli
 | `docs/06-interface/` | Rascunhos de tela |
 | `docs/07-arquitetura/` | Arquitetura (C4) e decisões (ADRs) |
 | `docs/08-projeto.md` | Pacotes, diagrama de classes de projeto e padrões |
+| `docs/09-padroes-c4.md` | Diagrama de classes final (C4), colorido por padrão, e o texto de cada padrão |
 | `openspec/changes/` | Mudanças propostas nos requisitos, ainda não incorporadas |
 
 ### 1.3 Documentos relacionados
