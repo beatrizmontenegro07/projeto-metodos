@@ -25,7 +25,7 @@ src/
 │   ├── access-records/          ← AccessRecord, AccessRecordRepository e erro de persistência
 │   ├── auth/                    ← AuthenticationController, SignInObserver e seus observadores, AccessLogger, permissões por papel e erros de login
 │   ├── users/                   ← User, Role, regras, senha, erros, UserRepository e UserController
-│   └── patients/                ← Patient, Gender, LegalBasis, regras, erros, PatientRepository, PatientController e o Memento (PatientMemento, PatientUpdateHistory)
+│   └── patients/                ← Patient, Gender, LegalBasis, regras, erros, PatientRepository, PatientController, o Memento (PatientMemento, PatientUpdateHistory) e as estratégias de busca (PatientSearchStrategy)
 ├── infra/                       ← infra
 │   ├── access-records/          ← repositórios de acessos RAM e SQLite
 │   ├── logging/                 ← PinoAccessLogger adapta eventos de autenticação para Pino
@@ -452,6 +452,9 @@ classDiagram
             +list(criteria: PatientCriteria) Promise~Patient[]~
             +count() Promise~number~
         }
+        class PatientSearchStrategy {
+            <<interface, Strategy>>
+        }
         class patientRules {
             <<module>>
             +normalizePatientInput(input, today) PatientData
@@ -550,6 +553,7 @@ classDiagram
     PatientController ..> PatientInput : recebe
     PatientController ..> patientRules : valida e normaliza com
     PatientController ..> PatientNotFoundError : lança
+    PatientController ..> PatientSearchStrategy : busca com (ver 2.7)
     Patient --> Gender
     Patient --> LegalBasis
     Patient "*" --> "1" User : cadastrado por
@@ -778,6 +782,55 @@ classDiagram
     AuthorizedCommand ..> AccessDeniedError : lança sem executar o comando
 ```
 
+#### 2.7 Strategy na busca de pacientes (Sprint 6)
+
+O texto digitado decide a estratégia de busca (RF14): vazio lista todos, dígitos procuram um CPF e o restante procura um nome ([ADR-0016](07-arquitetura/adr/0016-strategy-de-busca-de-pacientes.md)).
+
+```mermaid
+classDiagram
+    direction LR
+
+    namespace business {
+        class PatientController {
+            <<Context>>
+            +search(search) Promise~Patient[]~
+        }
+        class selectPatientSearch {
+            <<function>>
+            +selectPatientSearch(text) PatientSearchStrategy
+        }
+        class PatientSearchStrategy {
+            <<interface, Strategy>>
+            +accepts(text) boolean
+            +toFilter(text) PatientFilter
+        }
+        class AllPatientsSearch {
+            <<ConcreteStrategy>>
+            sem filtro
+        }
+        class CpfPatientSearch {
+            <<ConcreteStrategy>>
+            cpfContains
+        }
+        class NamePatientSearch {
+            <<ConcreteStrategy, padrão>>
+            nameContains
+        }
+        class PatientRepository {
+            <<interface>>
+            +list(criteria) Promise~Patient[]~
+        }
+    }
+
+    PatientController ..> selectPatientSearch : escolhe pelo texto
+    PatientController ..> PatientSearchStrategy : toFilter
+    PatientController --> PatientRepository : list com filtro e situação
+    selectPatientSearch ..> PatientSearchStrategy : devolve
+    PatientSearchStrategy <|.. AllPatientsSearch
+    PatientSearchStrategy <|.. CpfPatientSearch
+    PatientSearchStrategy <|.. NamePatientSearch
+```
+
 ### Os dois mecanismos de persistência
 
 Os controles dependem só das interfaces `UserRepository`, `PatientRepository` e `AccessRecordRepository`. A variável `STORAGE`, lida uma única vez por `getRepositories`, seleciona uma implementação de `RepositoryFactory`: `InMemoryRepositoryFactory` ou `SqliteRepositoryFactory`. Essa Abstract Factory cria os três produtos da mesma família. A família fica em `globalThis` para preservar as coleções durante hot reload; a fábrica SQLite recebe uma conexão compartilhada pelos três repositórios (NF-MAN-01, [ADR-0009](07-arquitetura/adr/0009-fabrica-abstrata-de-repositorios.md)):
@@ -805,6 +858,7 @@ Preencha uma linha por padrão aplicado. Cada padrão relevante também tem um A
 | Memento | S5 | `PatientController` (Originator); `PatientMemento` (Memento); `PatientUpdateHistory` (Caretaker) | Desfazer a última alteração do paciente (RF19) sem expor o estado fora do Originator | [ADR-0013](07-arquitetura/adr/0013-memento-para-desfazer-atualizacao.md) |
 | Observer | S6 | `AuthenticationController` (Subject); `SignInObserver` (Observer); `AccessRecordObserver`, `AccessLogObserver` (ConcreteObserver); `SignInEvent` (evento) | Gravar o acesso (RF17) e emitir o log (NF-SEG-04) após o login, sem que a autenticação conheça quem reage a ela | [ADR-0014](07-arquitetura/adr/0014-observer-de-autenticacao.md) |
 | Proxy | S6 | `Command<Result>` (Subject); `AuthorizedCommand` (Proxy de proteção); os comandos executados em nome de um usuário (RealSubject); `CommandInvoker` (Client) | Só executar a operação se o papel do usuário tiver a permissão (NF-SEG-02), sem repetir a verificação em cada método da fachada | [ADR-0015](07-arquitetura/adr/0015-proxy-de-autorizacao.md) |
+| Strategy | S6 | `PatientController` (Context); `PatientSearchStrategy` (Strategy); `AllPatientsSearch`, `CpfPatientSearch`, `NamePatientSearch` (ConcreteStrategy) | Escolher como buscar pacientes pelo texto digitado (RF14), sem condicionais no controle | [ADR-0016](07-arquitetura/adr/0016-strategy-de-busca-de-pacientes.md) |
 
 ### Adapter de log de autenticação
 
