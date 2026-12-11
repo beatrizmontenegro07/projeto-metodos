@@ -50,12 +50,14 @@ A gestão do relacionamento com pacientes em clínicas médicas sofre com dados 
 
 **O sistema fará:**
 
-Só o núcleo essencial (cerca de 20% das funcionalidades) tem requisitos detalhados, com cenários, em `openspec/specs/`. As demais funcionalidades mantêm o ID do [documento de requisitos](../relatorio/main.pdf) e só serão detalhadas quando entrarem numa sprint ([cronograma](00-entregas.md)).
+Só o núcleo essencial (cerca de 20% das funcionalidades) tem requisitos detalhados, com cenários, em `openspec/specs/`. As demais funcionalidades mantêm o ID do [documento de requisitos](relatorio/main.pdf) e só serão detalhadas quando entrarem numa sprint ([cronograma](00-entregas.md)).
 
 | Funcionalidade | Requisito | Detalhamento |
 |---|---|---|
 | Gerenciamento de usuários (Administrador, Recepcionista, Médico e Paciente): cadastro com validação de login e senha, e listagem | RF07–RF10 | [`openspec/specs/usuarios/`](../openspec/specs/usuarios/spec.md) — Entrega 1 |
 | Cadastro, edição, inativação, reativação e busca de pacientes, com CPF único | RF01, RF11–RF14 | [`openspec/specs/pacientes/`](../openspec/specs/pacientes/spec.md) — Entrega 2 |
+| Desfazer a última alteração dos dados de um paciente | RF19 | [`openspec/specs/pacientes/`](../openspec/specs/pacientes/spec.md) — Sprint 5 |
+| Registro dos acessos autenticados e relatório de estatísticas de acesso em HTML e CSV | RF17, RF18 | [`openspec/specs/acessos/`](../openspec/specs/acessos/spec.md) — Sprint 4 |
 | Página inicial com os totais de usuários e de pacientes cadastrados | RF15 | [`openspec/specs/painel/`](../openspec/specs/painel/spec.md) — Entrega 2 |
 | Cadastro da clínica, dos profissionais de saúde e de suas especialidades | RF02 | Só nesta visão |
 | Agendamento, cancelamento e reagendamento de consultas pela agenda dos profissionais | RF03 | Só nesta visão |

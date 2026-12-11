@@ -169,7 +169,8 @@ Assembly ..> Selection
 Assembly ..> PinoAccessLogger : cria
 FacadeSingletonController *-- CommandInvoker
 FacadeSingletonController ..> AuthorizedCommand : cria
-FacadeSingletonController *-- PatientUpdateHistory
+FacadeSingletonController o-- PatientUpdateHistory
+FacadeSingletonController ..> Command : cria
 CommandInvoker ..> Command : executa
 AuthorizedCommand ..|> Command
 AuthorizedCommand o-- Command : protege

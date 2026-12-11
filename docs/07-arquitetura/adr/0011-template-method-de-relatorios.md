@@ -15,3 +15,7 @@
 Um novo formato implementa `render` e reutiliza o mesmo algoritmo, evitando divergências estatísticas entre formatos. O resultado contém conteúdo, tipo de mídia e extensão. Períodos vazios geram total zero; períodos inválidos geram erros específicos por campo; falhas de armazenamento são propagadas, sem emitir relatório vazio como se fosse válido.
 
 A geração é acessível pela fachada; `/access-reports` permite baixar o arquivo via `GET /api/access-reports`, com textos traduzidos, validação e proteção por papel. A API fornece `Content-Disposition: attachment` e desabilita cache. A coleta filtra os registros em memória após `list`; consultas por período no banco poderão ser introduzidas caso o volume exija.
+
+## Complemento: mapa de formatos (Sprint 6)
+
+`createAccessReport` escolhia a classe com um `if` por formato. Agora ela consulta `REPORT_BY_FORMAT`, que associa cada formato de `REPORT_FORMATS` (`report-format.ts`) à sua classe. Para acrescentar um formato, basta criar a subclasse, incluir o formato na lista e no mapa (o compilador recusa um sem o outro) e traduzir o nome dele. A função e o formulário não mudam.

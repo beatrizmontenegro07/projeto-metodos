@@ -653,7 +653,7 @@ classDiagram
     }
 
     FacadeSingletonController *-- CommandInvoker
-    FacadeSingletonController *-- PatientUpdateHistory
+    FacadeSingletonController o-- PatientUpdateHistory
     FacadeSingletonController ..> Command : cria
     CommandInvoker ..> Command : execute
     Command <|.. UpdatePatientCommand

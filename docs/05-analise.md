@@ -75,7 +75,7 @@ O modelo de domínio completo da clínica (Paciente, Profissional, Agenda, Agend
 | UC04 Autenticar | ControleAutenticacao | TelaLogin (`/login`), RotaDeSessao (`POST` e `DELETE /api/auth/session`) |
 | UC05 Cadastrar usuário | ControladorDeUsuarios | TelaUsuarios (`/users/new`), TelaPrimeiroAdministrador (`/setup`), RotaDeUsuarios (`POST /api/users`, `POST /api/auth/first-administrator`) |
 | UC06 Listar usuários | ControladorDeUsuarios | TelaUsuarios (`/users`), RotaDeUsuarios (`GET /api/users`) |
-| UC07 Editar paciente | ControladorDePacientes | TelaPacientes (`/patients/<id>`), RotaDePacientes (`PUT /api/patients/<id>`) |
+| UC07 Editar paciente | ControladorDePacientes | TelaPacientes (`/patients/<id>`), RotaDePacientes (`PUT /api/patients/<id>`, `POST /api/patients/<id>/undo`) |
 | UC08 Inativar e reativar paciente | ControladorDePacientes | TelaPacientes (`/patients`, `/patients/<id>`), RotaDePacientes (`PATCH /api/patients/<id>`) |
 | UC09 Buscar pacientes | ControladorDePacientes | TelaPacientes (`/patients`), RotaDePacientes (`GET /api/patients`, `GET /api/patients/<id>`) |
 | UC10 Consultar totais cadastrados | ControladorDeUsuarios, ControladorDePacientes | Página inicial (`/`) |
@@ -96,6 +96,6 @@ O modelo de domínio completo da clínica (Paciente, Profissional, Agenda, Agend
 | TelaUsuarios | páginas `/users` e `/users/new` (`src/app/[locale]/(app)/users/`) | Implementado |
 | RotaDeUsuarios | rotas `/api/users` (`src/app/api/users/route.ts`) e `/api/auth/first-administrator` (`src/app/api/auth/first-administrator/route.ts`) | Implementado |
 | TelaPacientes | páginas `/patients`, `/patients/new` e `/patients/<id>` (`src/app/[locale]/(app)/patients/`) | Implementado |
-| RotaDePacientes | rotas `/api/patients` (`src/app/api/patients/route.ts`) e `/api/patients/[id]` (`src/app/api/patients/[id]/route.ts`) | Implementado |
+| RotaDePacientes | rotas `/api/patients` (`src/app/api/patients/route.ts`) `/api/patients/[id]` (`src/app/api/patients/[id]/route.ts`) e `/api/patients/[id]/undo` (`src/app/api/patients/[id]/undo/route.ts`) | Implementado |
 
 UC15 usa `ControleRelatorios`, realizado por `FacadeSingletonController.generateAccessReport` e `AccessReportTemplate`. A fachada autoriza o Administrador antes da leitura dos acessos; o controle gera as mesmas estatísticas para HTML e CSV (RF18). As fronteiras `TelaRelatorios` (`/access-reports`) e `RotaRelatorios` (`GET /api/access-reports`) oferecem o download ao Administrador.

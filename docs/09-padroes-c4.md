@@ -112,7 +112,7 @@ Cada recorte amplia uma parte do diagrama e mostra os membros que importam para 
 
 ### 3.6 Template Method
 
-**Objetivo no projeto:** gerar o relatório de acessos em mais de um formato com as mesmas estatísticas (RF18). A validação do período, o filtro e os totais ficam num só algoritmo, e cada formato define apenas como escrever o resultado.
+**Objetivo no projeto:** gerar o relatório de acessos em mais de um formato com as mesmas estatísticas (RF18). A validação do período, o filtro e os totais ficam num só algoritmo, e cada formato define apenas como escrever o resultado. O mapa `REPORT_BY_FORMAT` liga cada formato à sua classe.
 
 **Classes:**
 - `AccessReportTemplate`: classe abstrata, com o algoritmo em `generate` e a operação abstrata `render`.

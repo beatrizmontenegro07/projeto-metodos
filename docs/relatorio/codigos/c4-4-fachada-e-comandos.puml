@@ -85,7 +85,8 @@ class PatientUpdateHistory $cor("Memento") {
 }
 FacadeSingletonController *-- CommandInvoker
 FacadeSingletonController ..> AuthorizedCommand : cria em executeAs
-FacadeSingletonController *-- PatientUpdateHistory
+FacadeSingletonController o-- PatientUpdateHistory
+FacadeSingletonController ..> Command : cria
 CommandInvoker ..> Command : executa
 AuthorizedCommand ..|> Command
 AuthorizedCommand o-- Command : protege

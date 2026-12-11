@@ -6,6 +6,11 @@
 \usepackage{enumitem}
 \usepackage{longtable}
 \usepackage{pdflscape}
+% A fonte T1 do relatório não tem estes caracteres nas posições Unicode usadas pelo XeLaTeX
+\usepackage{newunicodechar}
+\newunicodechar{—}{---}
+\newunicodechar{–}{--}
+\newunicodechar{º}{\textordmasculine}
 
 % ---------- Metadados da capa ----------
 \disciplina{Métodos de Projeto de Software}
